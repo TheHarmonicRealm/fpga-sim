@@ -464,7 +464,7 @@ point to the file and list the widths of the new board's input and output ports.
     file is to not have merge conflicts when updating via `git pull`.
 
 > [!Caution]
-> `board__base.py` and its dependencies (`gui__widgets.py` etc.) may be changed
+> `base.py` and its dependencies (`gui__widgets.py` etc.) may be changed
 > dramatically without any notice or warning. If you are distributing custom
 > boards, please consider copying and redistributing the files they import under
 > another name for maximum reliability.

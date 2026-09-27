@@ -5,7 +5,7 @@ Launched as subprocess from client__shell.py
 import socket
 from typing import TypedDict, override
 
-from src.boards.board__base import BaseGUIWindow, Runner
+from src.boards.base import BaseGUIWindow, Runner
 from src.boards.gui__widgets import (
     BoardLightsArray,
     BoardSwitchesArray,

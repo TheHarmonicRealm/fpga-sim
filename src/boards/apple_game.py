@@ -6,7 +6,7 @@ import socket
 from typing import TypedDict, override
 
 import src.boards.gui__constants as c
-from src.boards.board__base import BaseGUIWindow, Runner
+from src.boards.base import BaseGUIWindow, Runner
 from src.client__paths import apple_game_svg
 from src.boards.gui__widgets import (
     BoardButton,
