@@ -5,10 +5,10 @@ Launched as subprocess from client__shell.py
 import socket
 from typing import TypedDict, override
 
-import gui__constants as c
-from board__base import BaseGUIWindow, Runner
-from client__paths import apple_game_svg
-from gui__widgets import (
+import src.boards.gui__constants as c
+from src.boards.board__base import BaseGUIWindow, Runner
+from src.client__paths import apple_game_svg
+from src.boards.gui__widgets import (
     BoardButton,
     BoardLight,
     DotMatrixGroup,
@@ -19,7 +19,7 @@ from gui__widgets import (
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QApplication, QSizePolicy, QSpacerItem, QWidget
-from shared__util import dict_diff, int_to_bool_list
+from src.shared__util import dict_diff, int_to_bool_list
 
 
 class OutputDict(TypedDict, total=True): #[str, int]

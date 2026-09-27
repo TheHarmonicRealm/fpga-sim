@@ -5,14 +5,14 @@ Launched as subprocess from client__shell.py
 import socket
 from typing import TypedDict, override
 
-from board__base import BaseGUIWindow, Runner
-from gui__widgets import (
+from src.boards.board__base import BaseGUIWindow, Runner
+from src.boards.gui__widgets import (
     BoardLightsArray,
     BoardSwitchesArray,
     PlusButtons,
     SevenSegmentGroup,
 )
-from qt_helpers import hbox_factory, vbox_factory
+from src.boards.qt_helpers import hbox_factory, vbox_factory
 
 
 class OutputDict(TypedDict, total=True):

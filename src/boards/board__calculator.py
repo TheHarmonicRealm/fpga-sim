@@ -5,9 +5,9 @@ Launched as subprocess from client__shell.py
 import socket
 from typing import TypedDict, override
 
-import gui__constants as c
-from board__base import BaseGUIWindow, Runner
-from gui__widgets import (
+import src.boards.gui__constants as c
+from src.boards.board__base import BaseGUIWindow, Runner
+from src.boards.gui__widgets import (
     BoardButton,
     DotMatrixGroup,
     vbox_factory,
