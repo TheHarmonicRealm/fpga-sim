@@ -89,8 +89,11 @@ RUN mkdir user_inputs
 
 RUN mkdir fpga_sim
 
-COPY src/fpga_sim/shared__util.py src/fpga_sim/__init__.py ./fpga_sim
-COPY server_materials .
+
+# get the python version specified by client
+# doesn't change much but why hardcode it in
+COPY .python-version .
+RUN uv python install
 
 EXPOSE 9834
 
@@ -102,10 +105,8 @@ ENV PYTHONUNBUFFERED=1
 ENV FPGA_DOCKER_SERVER="Yes this is the server"
 
 
-# get the python version specified by client
-# doesn't change much but why hardcode it in
-COPY .python-version .
-RUN uv python install
+COPY src/fpga_sim/shared__util.py src/fpga_sim/__init__.py ./fpga_sim
+COPY server_materials .
 
 # uv will respect the python version file and not make a venv
 CMD ["uv", "run", "--no-project", "-m", "server__manager"]
