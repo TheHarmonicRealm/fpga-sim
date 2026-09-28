@@ -57,10 +57,19 @@ except FileNotFoundError:
     print(f"Could not create server folder {host_folder}; all of its parents must exist!")
     exit(1)
 
+
+src_folder = host_folder.joinpath("src")
+src_folder.mkdir()
+
+# files that are used by client and therefore must be in a folder called src
+# for the module-style imports to work
+src_files = [top_folder.joinpath("src/shared__util.py"),
+             top_folder.joinpath("src/__init__.py") # (this file is empty)
+            ]
+
 to_copy = [
-    top_folder.joinpath("python/server__manager.py"),
-    top_folder.joinpath("python/shared__util.py"),
-    top_folder.joinpath("python/extract_ports.py"),
+    top_folder.joinpath("server_materials/server__manager.py"),
+    top_folder.joinpath("server_materials/extract_ports.py"),
     top_folder.joinpath("server_materials/Makefile"),
     top_folder.joinpath("server_materials/Makefile_obj"),
     top_folder.joinpath("server_materials/port_ref.cpp"),
@@ -71,7 +80,11 @@ to_copy = [
     top_folder.joinpath("docker_tag.txt")
     ]
 
+
 for file in to_copy:
     shutil.copy(file, host_folder)
+
+for file in src_files:
+    shutil.copy(file, src_folder)
 
 host_folder.joinpath("user_inputs").mkdir()
