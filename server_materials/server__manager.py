@@ -9,11 +9,12 @@ from string import Template
 from typing import IO
 
 from extract_ports import ports_dicts, write_driver
-# this means the server needs to copy shared__util into /src with an __init__.py
+# this means the server needs to copy shared__util into /fgpa_sim with an
+# __init__.py
 # it feels a little silly -- src has just one file! -- but allows the same code
 # on client and server without needing to store the server ones with the rest
 # and without breaking imports in my code editor
-from src.shared__util import (
+from fpga_sim.shared__util import (
     AckMessage,
     BadHeader,
     BuildLiveCommand,

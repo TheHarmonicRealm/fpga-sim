@@ -58,13 +58,13 @@ except FileNotFoundError:
     exit(1)
 
 
-src_folder = host_folder.joinpath("src")
-src_folder.mkdir()
+src_folder = host_folder.joinpath("fpga_sim")
+src_folder.mkdir(parents=True)
 
 # files that are used by client and therefore must be in a folder called src
 # for the module-style imports to work
-src_files = [top_folder.joinpath("src/shared__util.py"),
-             top_folder.joinpath("src/__init__.py") # (this file is empty)
+src_files = [top_folder.joinpath("src/fpga_sim/shared__util.py"),
+             top_folder.joinpath("src/fpga_sim/__init__.py") # (this file is empty)
             ]
 
 to_copy = [

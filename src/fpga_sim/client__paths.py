@@ -1,7 +1,7 @@
 from pathlib import Path
 
-top_folder = Path(__file__).resolve().parent.parent  # i.e. fpga-sim/
-python_folder = top_folder.joinpath("src")
+top_folder = Path(__file__).resolve().parent.parent.parent  # i.e. fpga-sim/
+python_folder = top_folder.joinpath("src").joinpath("fpga_sim")
 waveforms_folder = top_folder.joinpath("waveforms")  # fpga-sim/waveforms/
 verilog_folder = top_folder.joinpath("verilog")  # fpga-sim/verilog/
 

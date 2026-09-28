@@ -9,14 +9,14 @@ from statistics import mean
 from typing import Final, override
 
 from colorama import Fore, Style
-from src.boards.gui__util import reconstruct_socket_unix, reconstruct_socket_windows
-from src.boards.gui__widgets import (
+from fpga_sim.boards.gui__util import reconstruct_socket_unix, reconstruct_socket_windows
+from fpga_sim.boards.gui__widgets import (
     AppStyle,
     BoardInput,
 )
 from PySide6.QtCore import QDeadlineTimer, QThread, QTimer, Signal, Slot
 from PySide6.QtWidgets import QApplication, QLabel
-from src.boards.qt_helpers import (
+from fpga_sim.boards.qt_helpers import (
     EmptyWindow,
     PushButton,
     hbox_factory,
@@ -25,7 +25,7 @@ from src.boards.qt_helpers import (
     pseudo_disable,
     vbox_factory,
 )
-from src.shared__util import big_receive, dict_diff, send_message
+from fpga_sim.shared__util import big_receive, dict_diff, send_message
 
 
 def deserialize_dict(d: str) -> dict:

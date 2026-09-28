@@ -5,7 +5,7 @@ from enum import Enum, auto
 from pathlib import Path
 from typing import override
 
-import src.boards.gui__constants as c
+import fpga_sim.boards.gui__constants as c
 from PySide6.QtCore import (
     Property,
     QPoint,
@@ -39,8 +39,8 @@ from PySide6.QtWidgets import (
     QStyleOption,
     QWidget,
 )
-from src.boards.qt_helpers import PushButton, hbox_factory, vbox_factory
-from src.shared__util import bool_list_to_int, dict_diff, int_to_bool_list
+from fpga_sim.boards.qt_helpers import PushButton, hbox_factory, vbox_factory
+from fpga_sim.shared__util import bool_list_to_int, dict_diff, int_to_bool_list
 
 
 class BoardInput:

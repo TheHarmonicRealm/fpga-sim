@@ -5,9 +5,9 @@ Launched as subprocess from client__shell.py
 import socket
 from typing import TypedDict, override
 
-import src.boards.gui__constants as c
-from src.boards.base import BaseGUIWindow, Runner
-from src.boards.gui__widgets import (
+import fpga_sim.boards.gui__constants as c
+from fpga_sim.boards.base import BaseGUIWindow, Runner
+from fpga_sim.boards.gui__widgets import (
     BoardButton,
     DotMatrixGroup,
     vbox_factory,

@@ -87,9 +87,9 @@ WORKDIR /root/fpga-sim
 
 RUN mkdir user_inputs
 
-RUN mkdir src
+RUN mkdir fpga_sim
 
-COPY src/shared__util.py src/__init__.py ./src
+COPY src/fpga_sim/shared__util.py src/fpga_sim/__init__.py ./fpga_sim
 COPY server_materials .
 
 EXPOSE 9834

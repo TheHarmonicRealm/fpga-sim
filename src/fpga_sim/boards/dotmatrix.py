@@ -5,23 +5,23 @@ Launched as subprocess from client__shell.py
 import socket
 from typing import TypedDict, override
 
-from src.boards.base import BaseGUIWindow, Runner
-from src.boards.gui__widgets import (
+from fpga_sim.boards.base import BaseGUIWindow, Runner
+from fpga_sim.boards.gui__widgets import (
     BoardLightsArray,
     BoardSwitchesArray,
+    DotMatrixGroup,
     PlusButtons,
-    SevenSegmentGroup,
+    hbox_factory,
 )
-from src.boards.qt_helpers import hbox_factory, vbox_factory
+from fpga_sim.boards.qt_helpers import hbox_factory, vbox_factory
 
 
 class OutputDict(TypedDict, total=True):
     # it doesn't need to be total but you can't mark a specific instance as
     # total so this lies to the type checker to make set_output_state not busy
+    select: int
+    matrix: int
     lights: int
-    dp: int
-    anode: int
-    segment: int
 
 class InputDict(TypedDict, total=False):
     # non-total to allow sending just diffs up
@@ -34,14 +34,13 @@ class InputDict(TypedDict, total=False):
 
 class MainWindow(BaseGUIWindow):
     def __init__(self, program_name: str, sock: socket.socket):
-        super().__init__(sock, program_name, "classic", show_reset = True, target_fps=120, sleep_resolution=.00005)
+        super().__init__(sock, program_name, "dotmatrix", show_reset = True, target_fps=120, sleep_resolution=.00005)
 
-        self.output_state = OutputDict(lights=0, dp=0b1, anode=0b1111, segment=0b111_111)
+        self.output_state = OutputDict(matrix=0, select=0, lights=0)
         self.input_state = InputDict(UB=0, DB=0, LB=0, RB=0, CB=0, switches=0)
 
-
         self.plus_buttons = PlusButtons(self.shift_pressed, ["UB", "DB", "LB", "RB", "CB"])
-        self.four_digits = SevenSegmentGroup(4)
+        self.four_digits = DotMatrixGroup(4, 3, 7)
         self.lights_line = BoardLightsArray(16)
         self.switches_line = BoardSwitchesArray(16)
 
@@ -55,6 +54,7 @@ class MainWindow(BaseGUIWindow):
                 hbox_factory(self.plus_buttons, self.four_digits),
                 self.lights_line,
                 self.switches_line,
+                
             )
         )
 
@@ -63,7 +63,8 @@ class MainWindow(BaseGUIWindow):
     @override # mandatory to override this!!!
     def update_display_devices(self):
         self.lights_line.set_output_state(self.output_state["lights"])
-        self.four_digits.set(self.output_state["segment"], self.output_state["dp"], self.output_state["anode"])
+        self.four_digits.set(self.output_state["matrix"], self.output_state["select"])
+
 
 
 if __name__ == "__main__":

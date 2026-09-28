@@ -5,10 +5,10 @@ Launched as subprocess from client__shell.py
 import socket
 from typing import TypedDict, override
 
-import src.boards.gui__constants as c
-from src.boards.base import BaseGUIWindow, Runner
-from src.client__paths import apple_game_svg
-from src.boards.gui__widgets import (
+import fpga_sim.boards.gui__constants as c
+from fpga_sim.boards.base import BaseGUIWindow, Runner
+from fpga_sim.client__paths import apple_game_svg
+from fpga_sim.boards.gui__widgets import (
     BoardButton,
     BoardLight,
     DotMatrixGroup,
@@ -19,7 +19,7 @@ from src.boards.gui__widgets import (
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QApplication, QSizePolicy, QSpacerItem, QWidget
-from src.shared__util import dict_diff, int_to_bool_list
+from fpga_sim.shared__util import dict_diff, int_to_bool_list
 
 
 class OutputDict(TypedDict, total=True): #[str, int]

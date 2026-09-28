@@ -1,7 +1,7 @@
 import re
 from string import Template
 from pathlib import Path
-from src.shared__util import indent_text
+from fpga_sim.shared__util import indent_text
 
 def _chop_sp(in_str: str, prefix: str, suffix: str):
     '''chops off a suffix and a prefix'''
