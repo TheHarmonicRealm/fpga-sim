@@ -7,7 +7,7 @@ from typing import TypedDict, override
 
 import fpga_sim.boards.gui__constants as c
 from fpga_sim.boards.base import BaseGUIWindow, Runner
-from fpga_sim.client__paths import apple_game_svg
+from fpga_sim.client__paths import boards_folder
 from fpga_sim.boards.gui__widgets import (
     BoardButton,
     BoardLight,
@@ -64,7 +64,7 @@ class GameRenderer(SVGRenderer):
             "oof-center": False,
             "oof-right": False
         }
-        super().__init__(apple_game_svg, state_dict, (400, 300))
+        super().__init__(boards_folder.joinpath("svg/apple_game.svg"), state_dict, (400, 300))
 
     @override
     def conv_dict(self, d: OutputDict): # type: ignore

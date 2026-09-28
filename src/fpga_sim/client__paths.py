@@ -11,7 +11,7 @@ testbench_folder = verilog_folder.joinpath("testbench")
 board_data = top_folder.joinpath("board_data.toml")
 user_board_data = top_folder.joinpath("board_data_user.toml")
 
-apple_game_svg = python_folder.joinpath("boards/svg/apple_game.svg")
+boards_folder = python_folder.joinpath("boards")
 
 settings_toml = top_folder.joinpath("settings.toml")
 docker_tag_filepath = top_folder.joinpath("docker_tag.txt")
