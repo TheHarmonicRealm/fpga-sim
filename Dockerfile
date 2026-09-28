@@ -77,18 +77,20 @@ RUN make install
 RUN apt-get update && apt-get install -y --no-install-recommends curl
 RUN curl -LsSf https://astral.sh/uv/install.sh | sh
 
+# to find uv -- had issue with paths without manually updating this
 ENV PATH="/root/.local/bin:$PATH"
-
-# Updating path wasn't working so just use absolute one for the one uv call
-RUN uv python install 3.14
 
 
 
 WORKDIR /root/fpga-sim
+
+
 RUN mkdir user_inputs
 
-COPY python/server__manager.py python/shared__util.py python/extract_ports.py .
-COPY --exclude=Vtop.h server_materials .
+RUN mkdir src
+
+COPY src/shared__util.py src/__init__.py ./src
+COPY server_materials .
 
 EXPOSE 9834
 
@@ -99,4 +101,11 @@ ENV PYTHONUNBUFFERED=1
 # Used by server manager to know if it is in Docker or not
 ENV FPGA_DOCKER_SERVER="Yes this is the server"
 
-CMD ["python3.14", "./server__manager.py"]
+
+# get the python version specified by client
+# doesn't change much but why hardcode it in
+COPY .python-version .
+RUN uv python install
+
+# uv will respect the python version file and not make a venv
+CMD ["uv", "run", "--no-project", "-m", "server__manager"]

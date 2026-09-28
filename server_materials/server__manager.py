@@ -8,8 +8,12 @@ from pathlib import Path
 from string import Template
 from typing import IO
 
-import extract_ports
-from shared__util import (
+from extract_ports import ports_dicts, write_driver
+# this means the server needs to copy shared__util into /src with an __init__.py
+# it feels a little silly -- src has just one file! -- but allows the same code
+# on client and server without needing to store the server ones with the rest
+# and without breaking imports in my code editor
+from src.shared__util import (
     AckMessage,
     BadHeader,
     BuildLiveCommand,
@@ -217,7 +221,7 @@ def build_live(sock: socket.socket, files: list[NamedFile], expected_inputs: dic
     sock.send(AckMessage().CODE.encode())
     send_message(serialize_dataclass(AckMessage()), sock)
         
-    input_ports, output_ports = extract_ports.ports_dicts(Path("./obj_dir/Vtop.h"))
+    input_ports, output_ports = ports_dicts(Path("./obj_dir/Vtop.h"))
 
     check = verify_ports(input_ports, output_ports, expected_inputs, expected_outputs)
 
@@ -231,7 +235,7 @@ def build_live(sock: socket.socket, files: list[NamedFile], expected_inputs: dic
             send_message(serialize_dataclass(check), sock)
             return False
         
-    extract_ports.write_driver(Path("./simulator_driver_template.cpp"), Path("./simulator_driver_generated.cpp"), input_ports, output_ports)
+    write_driver(Path("./simulator_driver_template.cpp"), Path("./simulator_driver_generated.cpp"), input_ports, output_ports)
 
     try:
         subprocess.run(["make", "finish_build", modules_arg], stderr=subprocess.PIPE, check=True)
