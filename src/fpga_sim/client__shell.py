@@ -468,28 +468,29 @@ def is_verilog(filename: str):
     extension = filename.split(".")[-1]
     return extension == "v"# or extension == "sv"
 
-def crawl_input_directory(front_target: str, containing_folder: Path, folder_name: str):
-    folder = Path(*containing_folder.joinpath(folder_name).parts[-3:])
+def crawl_input_directory(front_target: str, containing_folder: Path):
+    folder_name = Path(*containing_folder.parts[-3:])
+
     try:
         # sort so that hashing to verify unchanged is consistent
-        all_filenames = sorted(os.listdir(folder))
+        all_filenames = sorted(os.listdir(containing_folder))
     except FileNotFoundError:
-        raise ContinueException(f"./{folder} does not exist")
+        raise ContinueException(f"./{folder_name} does not exist")
     except NotADirectoryError:
-        raise ContinueException(f"./{folder} is a file, not a folder")
+        raise ContinueException(f"./{folder_name} is a file, not a folder")
 
     v_filenames = [name for name in all_filenames if is_verilog(name)]
 
     if len(v_filenames) == 0:
-        raise ContinueException(f"./{folder} contains no Verilog (.v) files")
+        raise ContinueException(f"./{folder_name} contains no Verilog (.v) files")
     else:
         try:
             v_filenames.remove(front_target)
         except ValueError:
-            raise ContinueException(f"./{folder} lacks a {front_target} file.")
+            raise ContinueException(f"./{folder_name} lacks a {front_target} file.")
         v_filenames.insert(0, front_target) # put at front to indicate top to Verilator
         
-    file_paths = [Path(folder, name) for name in v_filenames]
+    file_paths = [containing_folder.joinpath(name) for name in v_filenames]
 
     return [NamedFile.from_fp(open(file_path, "r"), close_after=True) for file_path in file_paths]
 
@@ -799,7 +800,7 @@ if __name__ == "__main__":
                                 #   relative instead of absolute.
                                 # when debugging I saw the giant full-length
                                 #   path passed to Surfer and it made me sad
-                                output_path = waveforms_folder.joinpath(filename).relative_to(top_folder)
+                                output_path = waveforms_folder.joinpath(filename)
 
                                 overwrite = False
 
@@ -818,14 +819,15 @@ if __name__ == "__main__":
                                 if (not overwrite) and output_path.is_file():
                                     raise ContinueException(f"cannot overwrite existing file {clickable_filepath(output_path, 1)}; pass -ov option if you wish to allow overwriting.")
 
-                                files = crawl_input_directory("tb.v", testbench_folder, folder)
+                                files = crawl_input_directory("tb.v", testbench_folder.joinpath(folder))
                                 waveform_sim(files, output_path, folder)
                             case _:
                                 raise ContinueException(f"{command} args are <folder> <filename.vcd> [-ov]")
                     case "build_live_sim":
                         match args:
                             case [folder, mode]:
-                                files = crawl_input_directory("top.v", live_sim_folder, folder)
+                                print(live_sim_folder)
+                                files = crawl_input_directory("top.v", live_sim_folder.joinpath(folder))
                                 build_live_sim(files, folder, mode)
                             case _:
                                 raise ContinueException(f"{command} requires both a folder and simulator")
@@ -834,7 +836,7 @@ if __name__ == "__main__":
                         if compiled_program is None or current_sim is None or live_sim_hash is None:
                             raise ContinueException("Can't start live sim because no program has been built yet!")
                         else:
-                            test_hash = hash(repr(crawl_input_directory("top.v", live_sim_folder, compiled_program)))
+                            test_hash = hash(repr(crawl_input_directory("top.v", live_sim_folder.joinpath(compiled_program))))
                             if test_hash != live_sim_hash:
                                 if not prompt_Y_n("it appears your program's files have changed since the last build! You may want to rebuild.", "Run"):
                                     continue
