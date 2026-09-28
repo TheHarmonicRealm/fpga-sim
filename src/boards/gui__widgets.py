@@ -49,7 +49,7 @@ class BoardInput:
 
     # @abstractmethod
     def reset_device(self) -> None:
-        raise NotImplementedError(f"{self.__qualname__} must override method reset_device() of InputDevice!")
+        raise NotImplementedError(f"Class {self.__class__.__qualname__} must override method reset_device() of InputDevice!")
 
 class BoardButton(PushButton, BoardInput):
     '''Individual non-sticky button that can have text and a set size.'''
@@ -465,7 +465,7 @@ class SVGRenderer(QSvgWidget):
         self.renderer().load(svg_bytes)
 
     def conv_dict(self, d: dict[str, int]):
-        raise NotImplementedError(f"{self.__qualname__} must override method conv_dict() of SVGRenderer!")
+        raise NotImplementedError(f"Class {self.__class__.__qualname__} must override method conv_dict() of SVGRenderer!")
 
     def set(self, d: dict[str, int]):
         changes = dict_diff(self.conv_dict(d), self.state_dict)

@@ -80,7 +80,7 @@ class _ForbidFilter(QObject):
                 watched.setCursor(Qt.CursorShape.ForbiddenCursor) # pyright: ignore[reportAttributeAccessIssue]
                 return True
             except AttributeError:
-                print(f"_ForbidFilter: Can't set cursor of a {watched.__qualname__}")
+                print(f"_ForbidFilter: Can't set cursor of a {watched.__class__.__qualname__}")
                 self.cant_cursor = True
                 return True
         if isinstance(event, QMouseEvent):
@@ -102,7 +102,7 @@ def pseudo_disable(w: QWidget, tooltip: str, *, checked: bool | None = None):
         try:
             w.setChecked(checked) # pyright: ignore[reportAttributeAccessIssue]
         except AttributeError:
-            print(f"pseudo_disable(): can't check/uncheck a {w.__qualname__}!")
+            print(f"pseudo_disable(): can't check/uncheck a {w.__class__.__qualname__}!")
 
 class EmptyWindow(QMainWindow):
     def __init__(self, title: str):
