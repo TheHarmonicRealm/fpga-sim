@@ -1,10 +1,11 @@
 import subprocess
 from html import escape
 from os import environ
-from pathlib import Path
 from sys import argv
 
 from prompt_toolkit import HTML, print_formatted_text
+
+from fpga_sim.client__paths import docker_tag_filepath, top_folder
 
 
 def print_error(text: str):
@@ -16,7 +17,7 @@ def print_success(text: str):
 def build_native(arch: str, image_name: str):
     print(f"Building {image_name} for {arch}.")
     try:
-        subprocess.check_call(["docker", "buildx", "build", "-t", image_name, "."])
+        subprocess.check_call(["docker", "buildx", "build", "-t", image_name, "."], cwd=top_folder)
     except subprocess.CalledProcessError:
         print_error(f"Native {arch} build failed (see Docker errors above)!")
         exit(1)
@@ -28,7 +29,7 @@ def build_all(image_name: str):
           "for performance).")
     envvars = environ.copy() | {"COMPOSE_PARALLEL_LIMIT": "1"}
     try:
-        subprocess.check_call(["docker", "buildx", "build", "--platform", "linux/amd64,linux/arm64", "-t", image_name, "."], env=envvars)
+        subprocess.check_call(["docker", "buildx", "build", "--platform", "linux/amd64,linux/arm64", "-t", image_name, "."], env=envvars, cwd=top_folder)
     except subprocess.CalledProcessError:
         print_error(f"One or both of the builds failed (see Docker errors above)!")
         exit(1)
@@ -46,7 +47,7 @@ else:
     print_error(f"Unrecognized architecture reported by Docker: {native_architecture}. Quitting!")
     exit(1)
 
-tag = Path("docker_tag.txt").read_text().strip()
+tag = docker_tag_filepath.read_text().strip()
 image_name = f"ghcr.io/theharmonicrealm/fpga-sim-server:{tag}"
 
 try:
