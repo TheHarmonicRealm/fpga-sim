@@ -37,30 +37,34 @@ def build_all(image_name: str):
         print_success(f"Both builds of {image_name} were successful!")
 
 
-native_architecture = subprocess.run(["docker", "info", "--format", "'{{ .Architecture }}'"], stdout=subprocess.PIPE, check=True).stdout.decode()
-native_architecture = native_architecture.strip().strip("'") # has outer single quotes
-if native_architecture == "x86_64":
-    native_architecture = "x86"
-elif native_architecture == "aarch64":
-    native_architecture = "ARM"
-else:
-    print_error(f"Unrecognized architecture reported by Docker: {native_architecture}. Quitting!")
-    exit(1)
+def main():
+    native_architecture = subprocess.run(["docker", "info", "--format", "'{{ .Architecture }}'"], stdout=subprocess.PIPE, check=True).stdout.decode()
+    native_architecture = native_architecture.strip().strip("'") # has outer single quotes
+    if native_architecture == "x86_64":
+        native_architecture = "x86"
+    elif native_architecture == "aarch64":
+        native_architecture = "ARM"
+    else:
+        print_error(f"Unrecognized architecture reported by Docker: {native_architecture}. Quitting!")
+        exit(1)
 
-tag = docker_tag_filepath.read_text().strip()
-image_name = f"ghcr.io/theharmonicrealm/fpga-sim-server:{tag}"
+    tag = docker_tag_filepath.read_text().strip()
+    image_name = f"ghcr.io/theharmonicrealm/fpga-sim-server:{tag}"
 
-try:
-    match argv:
-        case [_]:
-            build_native(native_architecture, image_name)
-        case [_, "all"]:
-            build_all(image_name)
-        case _:
-            print_error("Invalid argument. Either takes no arguments to build for "
-                f"this computer's architecture ({native_architecture}), "
-                "or \"all\" to build in parallel for both ARM and x86")
-            exit(1)
-except KeyboardInterrupt:
-    print_error("User canceled with ctrl-C")
-    exit(1) # don't print that
+    try:
+        match argv:
+            case [_]:
+                build_native(native_architecture, image_name)
+            case [_, "all"]:
+                build_all(image_name)
+            case _:
+                print_error("Invalid argument. Either takes no arguments to build for "
+                    f"this computer's architecture ({native_architecture}), "
+                    "or \"all\" to build in parallel for both ARM and x86")
+                exit(1)
+    except KeyboardInterrupt:
+        print_error("User canceled with ctrl-C")
+        exit(1) # don't print that
+
+if __name__ == "__main__":
+    main()
