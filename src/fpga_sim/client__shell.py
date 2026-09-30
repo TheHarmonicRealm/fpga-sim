@@ -83,8 +83,14 @@ def waveform_sim(input_files: list[NamedFile], output_path: Path, folder_name: s
     t2 = time.time()
     match result:
         case ErrorMessage(content):
-            if content.strip().startswith("SRVRSEZ:"):
-                print(f"{Fore.RED}{content.strip()[len("SRVERSEZ"):]}{Style.RESET_ALL}")
+            content = content.strip()
+            # TODO: remove srvrsez thing next time I update the container
+            #   ErrorMessage should instead have an "is verilator error" flag
+
+            if content.startswith("SRVRSEZ:"):
+                # this will only ever trigger if the file's dump call fails
+                #   (e.g. it is commented out so client didn't catch it missing)
+                print_status(content.removeprefix("SRVRSEZ:"), Status.ERROR)
             else:
                 print(colorize(content, f"verilog/testbench/{folder_name}"))
         case AckMessage():
@@ -444,6 +450,9 @@ def is_verilog(filename: str):
     return extension == "v"# or extension == "sv"
 
 def crawl_input_directory(front_target: str, containing_folder: Path):
+    '''Returns a NamedFile for every .v in a folder, and makes sure one with
+    front_target as its name exists, and puts at front. Raises ContinueException
+    if anything goes wrong (not a folder, missing file) '''
     folder_name = Path(*containing_folder.parts[-3:])
 
     try:
@@ -786,6 +795,17 @@ if __name__ == "__main__":
                                     raise ContinueException(f"cannot overwrite existing file {clickable_filepath(output_path, 1)}; pass -ov option if you wish to allow overwriting.")
 
                                 files = crawl_input_directory("tb.v", testbench_folder.joinpath(folder))
+
+                                tb_v_file = files[0]
+
+                                if (not "$DUMP_FILENAME" in tb_v_file.content) or (not "$dumpvars" in tb_v_file.content):
+                                    raise ContinueException("Testbench does not include necessary "
+                                    "dump calls; it must have lines $dumpfile(\"$DUMP_FILENAME\"); "
+                                    "AND $dumpvars(0, tb);")
+                                elif not "$finish" in tb_v_file.content:
+                                    raise ContinueException("Testbench does not include necessary "
+                                    "$finish; call at end; it would probably hang forever if "
+                                    "it were allowed to run")
                                 waveform_sim(files, output_path, folder)
                             case _:
                                 raise ContinueException(f"{command} args are <folder> <filename.vcd> [-ov]")

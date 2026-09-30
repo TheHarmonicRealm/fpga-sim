@@ -131,26 +131,16 @@ def verify_ports(candidate_input: dict[str, int], candidate_output: dict[str, in
 
 def try_waveform_run(file_type: str, files: list[NamedFile]):
     names = [file.name for file in files]
-    try:
-        names.remove("tb.v")
-    except ValueError:
-        return None, ErrorMessage(f"SRVRSEZ:Lacking a tb.v (Client should have caught this)")
-    names.insert(0, "tb.v") # put at front to indicate top to Verilator
 
-    # get the tb file to manipulate it (we know it is there)
-    tb_file = first_matching(files, lambda x: x.name == "tb.v")
+    # get the tb file to manipulate it (we know it is the first in list)
+    tb_file = files[0]
 
     filename = f"temp.{file_type}"
     output_path = Path(filename)
     # Delete the output file in case a previous run put one there
     output_path.unlink(missing_ok=True)
 
-    if tb_file.content.find("$DUMP_FILENAME") == -1:
-        return None, ErrorMessage("SRVRSEZ:Testbench did not include wildcard "
-        "$DUMP_FILENAME; should have lines $dumpfile(\"$DUMP_FILENAME\"); "
-        "and $dumpvars(0, tb);")
-    else:
-        tb_file.content = Template(tb_file.content).safe_substitute(DUMP_FILENAME=filename)
+    tb_file.content = Template(tb_file.content).safe_substitute(DUMP_FILENAME=filename)
 
 
     for file in files:
@@ -159,23 +149,24 @@ def try_waveform_run(file_type: str, files: list[NamedFile]):
     try:
         subprocess.run(["verilator", "--lint-only", "--timing", "-Werror-NULLPORT", "-I./user_inputs", *names], stderr=subprocess.PIPE, check=True)
     except subprocess.CalledProcessError as e:
-        return None, ErrorMessage(f"Lint:\n\n{e.stderr.decode()}")
+        return None, ErrorMessage(f"Verilator errors (during linting):\n{e.stderr.decode()}")
 
     try:
         subprocess.run(["verilator", "--binary", "--timing", f"--trace-{file_type}", "-I./user_inputs", *names], stderr=subprocess.PIPE, check=True)
     except subprocess.CalledProcessError as e:
-        return None, ErrorMessage(f"Build:\n\n{e.stderr.decode()}")
+        return None, ErrorMessage(f"Verilator errors (during build):\n{e.stderr.decode()}")
 
     try:
         subprocess.run(["./obj_dir/Vtb"], stderr=subprocess.PIPE, check=True)
     except subprocess.CalledProcessError as e:
-        return None, ErrorMessage(f"Run:\n\n{e.stderr.decode()}")
+        return None, ErrorMessage(f"Verilator errors (during run):\n{e.stderr.decode()}")
 
     try:
         output_file = output_path.read_bytes()
     except FileNotFoundError:
-        return None, ErrorMessage("SRVRSEZ:Testbench ran successfully but did not "
-        "output to file; should have lines $dumpfile(\"$DUMP_FILENAME\"); and $dumpvars(0, tb);")
+        return None, ErrorMessage("SRVRSEZ:Testbench ran successfully but did "
+        "not output to waveform file; it must have lines "
+        "$dumpfile(\"$DUMP_FILENAME\"); AND $dumpvars(0, tb);")
     return output_file, AckMessage()
 
 def waveform_sim(sock: socket.socket, file_type: str, files: list[NamedFile]):
