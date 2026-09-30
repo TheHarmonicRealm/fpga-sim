@@ -314,11 +314,6 @@ def start_live_sim():
                 child_pipe.close() # send EOF before wait
                 live_sim_process.wait()
 
-class SuggestMode(Enum):
-    NONE = auto()
-    TB = auto()
-    LIVE = auto()
-
 def is_overwrite(text: str):
     return len(text) >= 2 and "-overwrite".startswith(text) and len(text) <= len("-overwrite")
 
