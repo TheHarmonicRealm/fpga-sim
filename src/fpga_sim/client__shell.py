@@ -745,7 +745,7 @@ if __name__ == "__main__":
 
         while True:
             try:
-                command_string = sesh.prompt()
+                command_string: str = sesh.prompt()
             except KeyboardInterrupt:
                 continue
 
