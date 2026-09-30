@@ -10,24 +10,12 @@ import subprocess
 import sys
 import time
 import tomllib
-from argparse import ArgumentParser
-from enum import Enum, auto
 from html import escape
 from pathlib import Path
 from sys import argv
 from tomllib import TOMLDecodeError
 from typing import IO, Literal, NoReturn, override
 
-from fpga_sim.client__paths import (
-    board_data,
-    docker_tag_filepath,
-    live_sim_folder,
-    settings_toml,
-    testbench_folder,
-    top_folder,
-    user_board_data,
-    waveforms_folder,
-)
 from colorama import Fore, Style
 from prompt_toolkit import HTML, PromptSession, print_formatted_text, prompt
 from prompt_toolkit.completion import (
@@ -40,6 +28,17 @@ from prompt_toolkit.completion import (
 from prompt_toolkit.document import Document
 from prompt_toolkit.history import InMemoryHistory
 from prompt_toolkit.shortcuts import CompleteStyle, clear
+
+from fpga_sim.client__paths import (
+    board_data,
+    docker_tag_filepath,
+    live_sim_folder,
+    settings_toml,
+    testbench_folder,
+    top_folder,
+    user_board_data,
+    waveforms_folder,
+)
 from fpga_sim.shared__util import (
     AckMessage,
     AnyCommand,
@@ -55,28 +54,8 @@ from fpga_sim.shared__util import (
     send_message,
     serialize_dataclass,
 )
+from fpga_sim.terminal_util import Status, print_status, prompt_Y_n, prompt_y_N
 
-
-def prompt_Y_n(warning: str, verb: str):
-    print(warning_title(), warning)
-    return prompt(f"{verb} anyway? [Y/n] ").strip().lower() not in ["n", "no"]
-
-def prompt_y_N(warning: str, verb: str):
-    print(warning_title(), warning)
-    return prompt(f"{verb} anyway? [y/N] ").strip().lower() in ["y", "yes"]
-
-def warning_title():
-    return f"{Fore.YELLOW}{Style.BRIGHT}Warning:{Style.RESET_ALL}"
-
-def error_title():
-    return f"{Fore.RED}{Style.BRIGHT}Error:{Style.RESET_ALL}"
-
-def success_title():
-    return f"{Fore.GREEN}{Style.BRIGHT}Success:{Style.RESET_ALL}"
-
-def print_parser_error(parser: ArgumentParser, message: str):
-    print(parser.format_usage())
-    print(message)
 
 def maybe_pwsh(args: list):
     '''Puts powershell.exe at the front of a subprocess _CMD list if running
@@ -109,15 +88,15 @@ def waveform_sim(input_files: list[NamedFile], output_path: Path, folder_name: s
             else:
                 print(colorize(content, f"verilog/testbench/{folder_name}"))
         case AckMessage():
-
-            result_start = f"{success_title()} Built and ran testbench in {round((t2 - t1), 3)}s."
+            result_start = f"Built and ran testbench in {round((t2 - t1), 3)}s."
 
             waveform_data = big_receive(sock)
             output_path.write_bytes(waveform_data)
 
             match waveform_viewer:
                 case "code":
-                    print(result_start, f"Opening {Style.BRIGHT}{Fore.CYAN}{clickable_filepath(output_path, 2)}{Style.RESET_ALL} in VSCode.")
+                    print_status(f"{result_start} Opening {Style.BRIGHT}{Fore.CYAN}{clickable_filepath(output_path, 2)}{Style.RESET_ALL} in VSCode.",
+                                 Status.SUCCESS)
                     subprocess.run(maybe_pwsh(["code", "--reuse-window", output_path]))
                 case "gtkwave":
                     print(result_start, f"Opening {Style.BRIGHT}{Fore.CYAN}{clickable_filepath(output_path, 2)}{Style.RESET_ALL} in GTKWave.")
@@ -238,7 +217,7 @@ def build_live_sim(input_files: list[NamedFile], folder_name: str, mode: str):
     result = receive_error_or_ack(sock)
     match result:
         case ErrorMessage(content):
-            print(f"{error_title()} Server returned error message on header generation:")
+            print_status("Server returned error message on header generation:", Status.ERROR)
             print(colorize(content, f"verilog/live_sim/{folder_name}"))
             return False
         case AckMessage():
@@ -260,10 +239,11 @@ def build_live_sim(input_files: list[NamedFile], folder_name: str, mode: str):
             #   check, and communicate back whether they were good?
             #   currently checked on server to reduce the back-and-forth
             #   this is FINE performance-wise but it's lousy
-            print(f"{error_title()} Your program was valid Verilog code, but "
-            "its top module's inputs and outputs did not match this simulator's "
-            "required list; see a working example at "
-            f"{Fore.CYAN}{Style.BRIGHT}./verilog/live_sim/ex_{mode}/top.v{Style.RESET_ALL}.")
+            print_status(HTML("Your program was valid Verilog code, but its "
+            " module's inputs and outputs did not match this simulator's "
+            "required list; see an example top module at "
+            f"<b><ansicyan>{escape(f"./verilog/live_sim/ex_{mode}/top.v")}</ansicyan></b>"
+            ), Status.ERROR)
             print_build_errors(content, simulator_data[mode]["inputs"], simulator_data[mode]["outputs"])
             return False
         case AckMessage():
@@ -278,11 +258,11 @@ def build_live_sim(input_files: list[NamedFile], folder_name: str, mode: str):
     t2 = time.time()
     match result:
         case ErrorMessage(content):
-            print(f"{error_title()} Server returned error message on final build:")
+            print_status("Server returned error message on final build:", Status.ERROR)
             print(colorize(content, f"verilog/live_sim/{folder_name}"))
         case AckMessage():
             print(f"success ({round((t2 - t1), 3)}s)")
-            print(f"{success_title()} Generated and built in {round((t2 - t0), 3)}s. Run with start_live_sim.")
+            print_status(f"Generated and built in {round((t2 - t0), 3)}s. Run with start_live_sim.", Status.SUCCESS)
             compiled_program = folder_name
             live_sim_hash = hash(repr(files))
             current_sim = mode
@@ -534,17 +514,8 @@ def is_docker_open():
         case _:
             return False
 
-def print_status(message: str, success: bool):
-    '''Prints "Success:"/"Error:" in green/red followed by given message.
-    Formats message so be careful about possible HTML in there messing it up.
-    Python builtin module html has escape() function which may be required'''
-    if success:
-        print_formatted_text(HTML(f"<ansigreen>Success:</ansigreen> {message}"))
-    else:
-        print_formatted_text(HTML(f"<ansired>Error:</ansired> {message}"))
-
 def error_exit(message: str, *, hint: str = "", cmd: str = "") -> NoReturn:
-    print_status(message, False)
+    print_status(message, Status.ERROR)
 
     if hint != "":
         if cmd != "":
@@ -617,9 +588,9 @@ def check_vscode_extensions():
                 if e in extensions:
                     break
             else:
-                print(warning_title(), "VSCode doesn't report having any "
-                "waveform viewer extensions installed "
-                "(checked for VaporView and Surfer). Auto-open might not work.")
+                print_status("VSCode doesn't report having any known waveform "
+                "viewer extensions installed (checked for VaporView and "
+                "Surfer). Auto-open might not work.", Status.WARNING)
         case _: # really should not happen
             error_exit("<i>code --list-extensions</i> failed!")
 
@@ -698,7 +669,7 @@ if __name__ == "__main__":
         try:
             socket_port = int(get_latest_container_port(required_tag))
         except RuntimeError as e:
-            print(error_title(), e)
+            print_status(str(e), Status.ERROR)
             exit(1)
     except ValueError:
         print(f"Could not convert {argv[1]} to a port number. Exiting.")
@@ -848,5 +819,5 @@ if __name__ == "__main__":
                     case _:
                         print("Unrecognized command")
             except ContinueException as e:
-                print(f"{error_title()} {e}")
+                print_status(str(e), Status.ERROR)
                 continue # when help is called or a bad argument is passed
