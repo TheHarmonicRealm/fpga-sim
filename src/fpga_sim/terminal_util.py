@@ -30,4 +30,9 @@ def print_status(message: str | HTML, success: Status):
         case _:
             raise TypeError("print_status() requires PrintStatus type for success param)")
 
-    print_formatted_text(HTML(f"<b><{tag}>{prefix}:</{tag}></b>"), message)
+    if isinstance(message, HTML):
+        print_formatted_text(HTML(f"<b><{tag}>{prefix}:</{tag}></b>"), message)
+    else: # don't mess up color codes if message is not HTML
+        # probably will remove colorama eventually and not require this anymore?
+        print_formatted_text(HTML(f"<b><{tag}>{prefix}:</{tag}></b>"), end=" ")
+        print(message)
