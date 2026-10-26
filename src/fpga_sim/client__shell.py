@@ -488,7 +488,10 @@ def waveform_viewer_wizard():
     print("* gtkwave: GTKWave")
     print("* none: disable auto-open")
     while True: # loop until they give a good option or enter exit
-        viewer_choice = prompt("-> ", completer=WordCompleter(["code", "gtkwave", "surfer", "none"], sentence=True), complete_style=CompleteStyle.READLINE_LIKE).strip().lower()
+        try:
+            viewer_choice = prompt("-> ", completer=WordCompleter(["code", "gtkwave", "surfer", "none"], sentence=True), complete_style=CompleteStyle.READLINE_LIKE).strip().lower()
+        except KeyboardInterrupt:
+            error_exit("User exited during waveform viewer selection process.")
 
         match viewer_choice:
             case "code":
