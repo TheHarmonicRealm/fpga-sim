@@ -16,7 +16,7 @@ def prompt_y_N(warning: str | HTML, verb: str):
     print_status(warning, Status.WARNING)
     return prompt(f"{verb} anyway? [y/N] ").strip().lower() in ["y", "yes"]
 
-def print_status(message: str | HTML, success: Status):
+def print_status(message: str | HTML, success: Status, end: str = "\n", flush: bool = False):
     match success:
         case Status.SUCCESS:
             prefix = "Success"
@@ -31,8 +31,8 @@ def print_status(message: str | HTML, success: Status):
             raise TypeError("print_status() requires PrintStatus type for success param)")
 
     if isinstance(message, HTML):
-        print_formatted_text(HTML(f"<b><{tag}>{prefix}:</{tag}></b>"), message)
+        print_formatted_text(HTML(f"<b><{tag}>{prefix}:</{tag}></b>"), message, end=end, flush=flush)
     else: # don't mess up color codes if message is not HTML
         # probably will remove colorama eventually and not require this anymore?
         print_formatted_text(HTML(f"<b><{tag}>{prefix}:</{tag}></b>"), end=" ")
-        print(message)
+        print(message, end=end, flush=flush)
