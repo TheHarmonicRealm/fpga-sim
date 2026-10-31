@@ -22,7 +22,7 @@
     #### Push
     # docker push ghcr.io/theharmonicrealm/fpga-sim-server:{current tag}
 
-FROM ubuntu:26.04@sha256:2260313b31c8c011cd2eebe728008efac1b3982be73eb71348ea2648d2c0e09b
+FROM ubuntu:26.04@sha256:c098726dd9b9733f3e885f8de0ef375206a311b0a317eadc40d347b1115fb944
 WORKDIR /usr/bin/
 
 # apt-get must always be run this way in Dockerfiles:
