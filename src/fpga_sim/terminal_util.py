@@ -1,7 +1,11 @@
 from enum import Enum, auto
 from html import escape
+from pathlib import Path
 
 from prompt_toolkit import HTML, print_formatted_text, prompt
+
+
+from fpga_sim.client__paths import top_folder
 
 
 class Status(Enum):
@@ -37,6 +41,19 @@ def print_status(message: str | HTML, success: Status, end: str = "\n", flush: b
         # probably will remove colorama eventually and not require this anymore?
         print_formatted_text(HTML(f"<b><{tag}>{prefix}:</{tag}></b>"), end=" ")
         print(message, end=end, flush=flush)
+
+def format_path(filepath: Path, html: bool = True):
+    '''Makes a path string that will be clickable from VSCode terminal.
+    If path is under fpga-sim, trims off front; otherwise prints absolute.'''
+    try:
+        p = filepath.relative_to(top_folder)
+    except ValueError:
+        p = filepath.resolve()
+
+    if html:
+        return f"<b><ansicyan>{escape(str(p))}</ansicyan></b>"
+    else:
+        return f"{p}"
 
 def format_str_list(l: list[str], *, html_escape: bool = False):
     if html_escape: # make new list to avoid mutating input

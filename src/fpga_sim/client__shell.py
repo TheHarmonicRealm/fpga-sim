@@ -54,7 +54,7 @@ from fpga_sim.shared__util import (
     send_message,
     serialize_dataclass,
 )
-from fpga_sim.terminal_util import Status, print_status, prompt_Y_n, prompt_y_N, format_str_list
+from fpga_sim.terminal_util import Status, print_status, prompt_Y_n, prompt_y_N, format_path, format_str_list
 
 
 def maybe_pwsh(args: list):
@@ -94,26 +94,27 @@ def waveform_sim(input_files: list[NamedFile], output_path: Path, folder_name: s
             else:
                 print(colorize(content, f"verilog/testbench/{folder_name}"))
         case AckMessage():
-            result_start = f"Built and ran testbench in {round((t2 - t1), 3)}s."
+            # print same status on front of line for all
+            # must flush or the print ends up weird
+            print_status(f"Built and ran testbench in {round((t2 - t1), 3)}s.", Status.SUCCESS, end=" ", flush=True)
 
             waveform_data = big_receive(sock)
             output_path.write_bytes(waveform_data)
 
             match waveform_viewer:
                 case "code":
-                    print_status(f"{result_start} Opening {Style.BRIGHT}{Fore.CYAN}{clickable_filepath(output_path, 2)}{Style.RESET_ALL} in VSCode.",
-                                 Status.SUCCESS)
+                    print_formatted_text(HTML(f"Opening {format_path(output_path)} with VSCode."))
                     subprocess.run(maybe_pwsh(["code", "--reuse-window", output_path]))
                 case "gtkwave":
-                    print(result_start, f"Opening {Style.BRIGHT}{Fore.CYAN}{clickable_filepath(output_path, 2)}{Style.RESET_ALL} in GTKWave.")
+                    print_formatted_text(HTML(f"Opening {format_path(output_path)} in GTKWave."))
                     # gtkwave launches in background. the startup text is stderr
                     subprocess.Popen(["gtkwave", str(output_path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 case "surfer":
-                    print(result_start, f"Opening {Style.BRIGHT}{Fore.CYAN}{clickable_filepath(output_path, 2)}{Style.RESET_ALL} in Surfer.")
+                    print_formatted_text(HTML(f"Opening {format_path(output_path)} in Surfer."))
                     # run in background and suppress all prints
                     subprocess.Popen(["surfer", str(output_path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 case None:
-                    print(result_start, f"Saved output to {Style.BRIGHT}{Fore.CYAN}{clickable_filepath(output_path, 2)}{Style.RESET_ALL}")
+                    print_formatted_text(HTML(f"Saved waveform to {format_path(output_path)}"))
 
 def print_build_errors(error_dicts_str: str, canonical_input: dict[str, int], canonical_output: dict[str, int]):
     # unpack from list. TODO: make this better with a dataclass or something
@@ -514,7 +515,7 @@ def waveform_viewer_wizard():
     text = f'waveform_viewer = \"{viewer_choice}\"'
     settings_toml.write_text(f"{top_comment}\n{text}")
 
-    print(f"Your choice has been saved to {clickable_filepath(settings_toml, 1)}")
+    print_formatted_text(HTML(f"Your choice has been saved to {format_path(settings_toml)}"))
 
     return viewer_choice
 
@@ -526,14 +527,15 @@ def is_docker_open():
         case _:
             return False
 
-def error_exit(message: str, *, hint: str = "", cmd: str = "") -> NoReturn:
+def error_exit(message: str | HTML, *, hint: str | HTML | None = None, cmd: str | None = None) -> NoReturn:
     print_status(message, Status.ERROR)
 
-    if hint != "":
-        if cmd != "":
-            print_formatted_text(HTML(f"<ansiyellow>Hint:</ansiyellow> {hint}:\n  <i>{cmd}</i>"))
+    if hint is not None:
+        if cmd is not None:
+            print_formatted_text(HTML(f"<ansiyellow>Hint:</ansiyellow> "), hint, ":", sep="")
+            print_formatted_text(HTML(" " * (len("Hint: ")) + f"<i>{cmd}</i>"))
         else:
-            print_formatted_text(HTML(f"<ansiyellow>Hint:</ansiyellow> {hint}"))
+            print_formatted_text(HTML(f"<ansiyellow>Hint:</ansiyellow>"), hint)
     exit(1)
 
 class EmptyTomlException(ValueError):
@@ -554,27 +556,27 @@ def load_settings_from_file() -> None | Literal['code', 'gtkwave', 'surfer']:
     try:
         toml_text = settings_toml.read_text()
     except FileNotFoundError:
-        raise SettingsFileIssue(f"{clickable_filepath(settings_toml, 1)} doesn't exist!")
+        raise SettingsFileIssue(f"{format_path(settings_toml)} doesn't exist")
     except UnicodeDecodeError:
-        raise SettingsFileIssue(f"{clickable_filepath(settings_toml, 1)} is not text!")
+        raise SettingsFileIssue(f"{format_path(settings_toml)} is not text")
 
     if toml_text.isspace() or len(toml_text) == 0:
-        raise SettingsFileIssue(f"{clickable_filepath(settings_toml, 1)} is empty!")
+        raise SettingsFileIssue(f"{format_path(settings_toml)} is empty")
 
     try:
         user_settings: dict[str, str] = tomllib.loads(toml_text)
     except TOMLDecodeError:
-        raise SettingsFileIssue(f"{clickable_filepath(settings_toml, 1)} is invalid TOML!")
+        raise SettingsFileIssue(f"{format_path(settings_toml)} is invalid TOML")
     
     try:
         waveform_viewer = user_settings["waveform_viewer"]
     except KeyError:
-        raise SettingsFileIssue(f"{clickable_filepath(settings_toml, 1)}'s waveform_viewer was missing!")
+        raise SettingsFileIssue(f"{format_path(settings_toml)}'s waveform_viewer was missing")
     
     try:
         waveform_viewer = normalize_waveform_viewer(waveform_viewer)
     except ValueError:
-        raise SettingsFileIssue(f"{clickable_filepath(settings_toml, 1)}'s waveform_viewer was invalid \"{waveform_viewer}\"!")
+        raise SettingsFileIssue(f"{format_path(settings_toml)}'s waveform_viewer was invalid \"{waveform_viewer}\"")
 
     return waveform_viewer
 
@@ -620,10 +622,9 @@ if __name__ == "__main__":
 
     try:
         waveform_viewer = load_settings_from_file()
-        print(f"Loaded viewer setting from {clickable_filepath(settings_toml, 1)}")
+        print_formatted_text(HTML(f"Loaded viewer setting from {format_path(settings_toml)}"))
     except SettingsFileIssue as e:
-        print(e)
-        print("Re-running setup process!")
+        print_formatted_text(HTML(str(e) + ";"), "re-running setup process.")
         waveform_viewer = waveform_viewer_wizard()
 
     # quit if viewer is not in system path
@@ -718,7 +719,7 @@ if __name__ == "__main__":
         try:
             premade_simulators_toml = tomllib.loads(board_data.read_text())
         except TOMLDecodeError, ValueError:
-            error_exit(f"{escape(clickable_filepath(board_data, 2))} is corrupted.",
+            error_exit(HTML(f"{format_path(board_data)} is corrupted."),
             hint="Unless you intended to tweak the existing live simulation "
             "boards, that file should not be modified and you should revert "
             "all changes to it.")
@@ -734,11 +735,11 @@ if __name__ == "__main__":
                     raise EmptyTomlException
                 user_simulators_toml |= tomllib.loads(d)
             except EmptyTomlException: # subclass of ValueError so must be top
-                print(f"Ignoring empty {clickable_filepath(user_board_data, 2)}")
+                print_formatted_text(HTML(f"Ignoring empty {format_path(user_board_data)}"))
             except TOMLDecodeError, ValueError:
-                error_exit(f"{escape(clickable_filepath(user_board_data, 2))} is corrupted.",
+                error_exit(HTML(f"{format_path(user_board_data)} is corrupted."),
                 hint="Please refer to the premade boards' setup at "
-                f"{clickable_filepath(user_board_data, 2)}.")
+                f"{format_path(user_board_data)}.")
 
         simulator_data = full_simulators_toml["boards"] | user_simulators_toml.get("boards", {})
 
@@ -795,7 +796,7 @@ if __name__ == "__main__":
                                 check_waveform_name(filename)
                                 
                                 if (not overwrite) and output_path.is_file():
-                                    raise ContinueException(f"cannot overwrite existing file {clickable_filepath(output_path, 1)}; pass -ov option if you wish to allow overwriting.")
+                                    raise ContinueException(HTML(f"cannot overwrite existing file {format_path(output_path)}; pass -ov option if you wish to allow overwriting."))
 
                                 files = crawl_input_directory("tb.v", testbench_folder.joinpath(folder))
 
@@ -815,7 +816,6 @@ if __name__ == "__main__":
                     case "build_live_sim":
                         match args:
                             case [folder, mode]:
-                                print(live_sim_folder)
                                 files = crawl_input_directory("top.v", live_sim_folder.joinpath(folder))
                                 build_live_sim(files, folder, mode)
                             case _:
@@ -842,5 +842,6 @@ if __name__ == "__main__":
                     case _:
                         print("Unrecognized command")
             except ContinueException as e:
-                print_status(str(e), Status.ERROR)
+                message: str | HTML = e.args[0]
+                print_status(message, Status.ERROR)
                 continue # when help is called or a bad argument is passed
