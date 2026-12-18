@@ -10,24 +10,12 @@ import subprocess
 import sys
 import time
 import tomllib
-from argparse import ArgumentParser
-from enum import Enum, auto
 from html import escape
 from pathlib import Path
 from sys import argv
 from tomllib import TOMLDecodeError
 from typing import IO, Literal, NoReturn, override
 
-from client__paths import (
-    board_data,
-    docker_tag_filepath,
-    live_sim_folder,
-    settings_toml,
-    testbench_folder,
-    top_folder,
-    user_board_data,
-    waveforms_folder,
-)
 from colorama import Fore, Style
 from prompt_toolkit import HTML, PromptSession, print_formatted_text, prompt
 from prompt_toolkit.completion import (
@@ -40,7 +28,18 @@ from prompt_toolkit.completion import (
 from prompt_toolkit.document import Document
 from prompt_toolkit.history import InMemoryHistory
 from prompt_toolkit.shortcuts import CompleteStyle, clear
-from shared__util import (
+
+from fpga_sim.client__paths import (
+    board_data,
+    docker_tag_filepath,
+    live_sim_folder,
+    settings_toml,
+    testbench_folder,
+    top_folder,
+    user_board_data,
+    waveforms_folder,
+)
+from fpga_sim.shared__util import (
     AckMessage,
     AnyCommand,
     BuildLiveCommand,
@@ -55,28 +54,8 @@ from shared__util import (
     send_message,
     serialize_dataclass,
 )
+from fpga_sim.terminal_util import Status, print_status, prompt_Y_n, prompt_y_N, format_path, format_str_list
 
-
-def prompt_Y_n(warning: str, verb: str):
-    print(warning_title(), warning)
-    return prompt(f"{verb} anyway? [Y/n] ").strip().lower() not in ["n", "no"]
-
-def prompt_y_N(warning: str, verb: str):
-    print(warning_title(), warning)
-    return prompt(f"{verb} anyway? [y/N] ").strip().lower() in ["y", "yes"]
-
-def warning_title():
-    return f"{Fore.YELLOW}{Style.BRIGHT}Warning:{Style.RESET_ALL}"
-
-def error_title():
-    return f"{Fore.RED}{Style.BRIGHT}Error:{Style.RESET_ALL}"
-
-def success_title():
-    return f"{Fore.GREEN}{Style.BRIGHT}Success:{Style.RESET_ALL}"
-
-def print_parser_error(parser: ArgumentParser, message: str):
-    print(parser.format_usage())
-    print(message)
 
 def maybe_pwsh(args: list):
     '''Puts powershell.exe at the front of a subprocess _CMD list if running
@@ -104,31 +83,38 @@ def waveform_sim(input_files: list[NamedFile], output_path: Path, folder_name: s
     t2 = time.time()
     match result:
         case ErrorMessage(content):
-            if content.strip().startswith("SRVRSEZ:"):
-                print(f"{Fore.RED}{content.strip()[len("SRVERSEZ"):]}{Style.RESET_ALL}")
+            content = content.strip()
+            # TODO: remove srvrsez thing next time I update the container
+            #   ErrorMessage should instead have an "is verilator error" flag
+
+            if content.startswith("SRVRSEZ:"):
+                # this will only ever trigger if the file's dump call fails
+                #   (e.g. it is commented out so client didn't catch it missing)
+                print_status(content.removeprefix("SRVRSEZ:"), Status.ERROR)
             else:
                 print(colorize(content, f"verilog/testbench/{folder_name}"))
         case AckMessage():
-
-            result_start = f"{success_title()} Built and ran testbench in {round((t2 - t1), 3)}s."
+            # print same status on front of line for all
+            # must flush or the print ends up weird
+            print_status(f"Built and ran testbench in {round((t2 - t1), 3)}s.", Status.SUCCESS, end=" ", flush=True)
 
             waveform_data = big_receive(sock)
             output_path.write_bytes(waveform_data)
 
             match waveform_viewer:
                 case "code":
-                    print(result_start, f"Opening {Style.BRIGHT}{Fore.CYAN}{clickable_filepath(output_path, 2)}{Style.RESET_ALL} in VSCode.")
+                    print_formatted_text(HTML(f"Opening {format_path(output_path)} with VSCode."))
                     subprocess.run(maybe_pwsh(["code", "--reuse-window", output_path]))
                 case "gtkwave":
-                    print(result_start, f"Opening {Style.BRIGHT}{Fore.CYAN}{clickable_filepath(output_path, 2)}{Style.RESET_ALL} in GTKWave.")
+                    print_formatted_text(HTML(f"Opening {format_path(output_path)} in GTKWave."))
                     # gtkwave launches in background. the startup text is stderr
                     subprocess.Popen(["gtkwave", str(output_path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 case "surfer":
-                    print(result_start, f"Opening {Style.BRIGHT}{Fore.CYAN}{clickable_filepath(output_path, 2)}{Style.RESET_ALL} in Surfer.")
+                    print_formatted_text(HTML(f"Opening {format_path(output_path)} in Surfer."))
                     # run in background and suppress all prints
                     subprocess.Popen(["surfer", str(output_path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 case None:
-                    print(result_start, f"Saved output to {Style.BRIGHT}{Fore.CYAN}{clickable_filepath(output_path, 2)}{Style.RESET_ALL}")
+                    print_formatted_text(HTML(f"Saved waveform to {format_path(output_path)}"))
 
 def print_build_errors(error_dicts_str: str, canonical_input: dict[str, int], canonical_output: dict[str, int]):
     # unpack from list. TODO: make this better with a dataclass or something
@@ -238,7 +224,7 @@ def build_live_sim(input_files: list[NamedFile], folder_name: str, mode: str):
     result = receive_error_or_ack(sock)
     match result:
         case ErrorMessage(content):
-            print(f"{error_title()} Server returned error message on header generation:")
+            print_status("Server returned error message on header generation:", Status.ERROR)
             print(colorize(content, f"verilog/live_sim/{folder_name}"))
             return False
         case AckMessage():
@@ -260,10 +246,11 @@ def build_live_sim(input_files: list[NamedFile], folder_name: str, mode: str):
             #   check, and communicate back whether they were good?
             #   currently checked on server to reduce the back-and-forth
             #   this is FINE performance-wise but it's lousy
-            print(f"{error_title()} Your program was valid Verilog code, but "
-            "its top module's inputs and outputs did not match this simulator's "
-            "required list; see a working example at "
-            f"{Fore.CYAN}{Style.BRIGHT}./verilog/live_sim/ex_{mode}/top.v{Style.RESET_ALL}.")
+            print_status(HTML("Your program was valid Verilog code, but its "
+            " module's inputs and outputs did not match this simulator's "
+            "required list; see an example top module at "
+            f"<b><ansicyan>{escape(f"./verilog/live_sim/ex_{mode}/top.v")}</ansicyan></b>"
+            ), Status.ERROR)
             print_build_errors(content, simulator_data[mode]["inputs"], simulator_data[mode]["outputs"])
             return False
         case AckMessage():
@@ -278,11 +265,11 @@ def build_live_sim(input_files: list[NamedFile], folder_name: str, mode: str):
     t2 = time.time()
     match result:
         case ErrorMessage(content):
-            print(f"{error_title()} Server returned error message on final build:")
+            print_status("Server returned error message on final build:", Status.ERROR)
             print(colorize(content, f"verilog/live_sim/{folder_name}"))
         case AckMessage():
             print(f"success ({round((t2 - t1), 3)}s)")
-            print(f"{success_title()} Generated and built in {round((t2 - t0), 3)}s. Run with start_live_sim.")
+            print_status(f"Generated and built in {round((t2 - t0), 3)}s. Run with start_live_sim.", Status.SUCCESS)
             compiled_program = folder_name
             live_sim_hash = hash(repr(files))
             current_sim = mode
@@ -305,19 +292,14 @@ def start_live_sim():
             print(f"Prints from the Verilog model will be indented and {Fore.BLUE}{Style.BRIGHT}bold blue{Style.RESET_ALL}!")
             # Run gui in a subprocess (fork) and give it the socket we already have
             if sys.platform != 'win32':
-                subprocess.run(["uv", "run", f"./python/{simulator_data[current_sim]["path"]}", compiled_program, f"{sock.fileno()}"], close_fds=False)
+                subprocess.run(["uv", "run", "-m", f"fpga_sim.boards.{current_sim}", compiled_program, f"{sock.fileno()}"], close_fds=False)
             else: # Windows requires fancy code; must use Popen because child must receive input after its creation
-                live_sim_process = subprocess.Popen(["uv", "run", f"./python/{simulator_data[current_sim]["path"]}", compiled_program], stdin=subprocess.PIPE, close_fds=False)
+                live_sim_process = subprocess.Popen(["uv", "run", "-m", f"fpga_sim.boards.{current_sim}", compiled_program], stdin=subprocess.PIPE, close_fds=False)
                 child_pipe: IO[bytes] = live_sim_process.stdin # pyright: ignore[reportAssignmentType]
                 shareable_socket = sock.share(live_sim_process.pid)
                 child_pipe.write(base64.b64encode(shareable_socket))
                 child_pipe.close() # send EOF before wait
                 live_sim_process.wait()
-
-class SuggestMode(Enum):
-    NONE = auto()
-    TB = auto()
-    LIVE = auto()
 
 def is_overwrite(text: str):
     return len(text) >= 2 and "-overwrite".startswith(text) and len(text) <= len("-overwrite")
@@ -468,28 +450,32 @@ def is_verilog(filename: str):
     extension = filename.split(".")[-1]
     return extension == "v"# or extension == "sv"
 
-def crawl_input_directory(front_target: str, containing_folder: Path, folder_name: str):
-    folder = Path(*containing_folder.joinpath(folder_name).parts[-3:])
+def crawl_input_directory(front_target: str, containing_folder: Path):
+    '''Returns a NamedFile for every .v in a folder, and makes sure one with
+    front_target as its name exists, and puts at front. Raises ContinueException
+    if anything goes wrong (not a folder, missing file) '''
+    folder_name = Path(*containing_folder.parts[-3:])
+
     try:
         # sort so that hashing to verify unchanged is consistent
-        all_filenames = sorted(os.listdir(folder))
+        all_filenames = sorted(os.listdir(containing_folder))
     except FileNotFoundError:
-        raise ContinueException(f"./{folder} does not exist")
+        raise ContinueException(f"./{folder_name} does not exist")
     except NotADirectoryError:
-        raise ContinueException(f"./{folder} is a file, not a folder")
+        raise ContinueException(f"./{folder_name} is a file, not a folder")
 
     v_filenames = [name for name in all_filenames if is_verilog(name)]
 
     if len(v_filenames) == 0:
-        raise ContinueException(f"./{folder} contains no Verilog (.v) files")
+        raise ContinueException(f"./{folder_name} contains no Verilog (.v) files")
     else:
         try:
             v_filenames.remove(front_target)
         except ValueError:
-            raise ContinueException(f"./{folder} lacks a {front_target} file.")
+            raise ContinueException(f"./{folder_name} lacks a {front_target} file.")
         v_filenames.insert(0, front_target) # put at front to indicate top to Verilator
         
-    file_paths = [Path(folder, name) for name in v_filenames]
+    file_paths = [containing_folder.joinpath(name) for name in v_filenames]
 
     return [NamedFile.from_fp(open(file_path, "r"), close_after=True) for file_path in file_paths]
 
@@ -503,7 +489,10 @@ def waveform_viewer_wizard():
     print("* gtkwave: GTKWave")
     print("* none: disable auto-open")
     while True: # loop until they give a good option or enter exit
-        viewer_choice = prompt("-> ", completer=WordCompleter(["code", "gtkwave", "surfer", "none"], sentence=True), complete_style=CompleteStyle.READLINE_LIKE).strip().lower()
+        try:
+            viewer_choice = prompt("-> ", completer=WordCompleter(["code", "gtkwave", "surfer", "none"], sentence=True), complete_style=CompleteStyle.READLINE_LIKE).strip().lower()
+        except KeyboardInterrupt:
+            error_exit("User exited during waveform viewer selection process.")
 
         match viewer_choice:
             case "code":
@@ -526,7 +515,7 @@ def waveform_viewer_wizard():
     text = f'waveform_viewer = \"{viewer_choice}\"'
     settings_toml.write_text(f"{top_comment}\n{text}")
 
-    print(f"Your choice has been saved to {clickable_filepath(settings_toml, 1)}")
+    print_formatted_text(HTML(f"Your choice has been saved to {format_path(settings_toml)}"))
 
     return viewer_choice
 
@@ -538,23 +527,15 @@ def is_docker_open():
         case _:
             return False
 
-def print_status(message: str, success: bool):
-    '''Prints "Success:"/"Error:" in green/red followed by given message.
-    Formats message so be careful about possible HTML in there messing it up.
-    Python builtin module html has escape() function which may be required'''
-    if success:
-        print_formatted_text(HTML(f"<ansigreen>Success:</ansigreen> {message}"))
-    else:
-        print_formatted_text(HTML(f"<ansired>Error:</ansired> {message}"))
+def error_exit(message: str | HTML, *, hint: str | HTML | None = None, cmd: str | None = None) -> NoReturn:
+    print_status(message, Status.ERROR)
 
-def error_exit(message: str, *, hint: str = "", cmd: str = "") -> NoReturn:
-    print_status(message, False)
-
-    if hint != "":
-        if cmd != "":
-            print_formatted_text(HTML(f"<ansiyellow>Hint:</ansiyellow> {hint}:\n  <i>{cmd}</i>"))
+    if hint is not None:
+        if cmd is not None:
+            print_formatted_text(HTML(f"<ansiyellow>Hint:</ansiyellow> "), hint, ":", sep="")
+            print_formatted_text(HTML(" " * (len("Hint: ")) + f"<i>{cmd}</i>"))
         else:
-            print_formatted_text(HTML(f"<ansiyellow>Hint:</ansiyellow> {hint}"))
+            print_formatted_text(HTML(f"<ansiyellow>Hint:</ansiyellow>"), hint)
     exit(1)
 
 class EmptyTomlException(ValueError):
@@ -575,27 +556,27 @@ def load_settings_from_file() -> None | Literal['code', 'gtkwave', 'surfer']:
     try:
         toml_text = settings_toml.read_text()
     except FileNotFoundError:
-        raise SettingsFileIssue(f"{clickable_filepath(settings_toml, 1)} doesn't exist!")
+        raise SettingsFileIssue(f"{format_path(settings_toml)} doesn't exist")
     except UnicodeDecodeError:
-        raise SettingsFileIssue(f"{clickable_filepath(settings_toml, 1)} is not text!")
+        raise SettingsFileIssue(f"{format_path(settings_toml)} is not text")
 
     if toml_text.isspace() or len(toml_text) == 0:
-        raise SettingsFileIssue(f"{clickable_filepath(settings_toml, 1)} is empty!")
+        raise SettingsFileIssue(f"{format_path(settings_toml)} is empty")
 
     try:
         user_settings: dict[str, str] = tomllib.loads(toml_text)
     except TOMLDecodeError:
-        raise SettingsFileIssue(f"{clickable_filepath(settings_toml, 1)} is invalid TOML!")
+        raise SettingsFileIssue(f"{format_path(settings_toml)} is invalid TOML")
     
     try:
         waveform_viewer = user_settings["waveform_viewer"]
     except KeyError:
-        raise SettingsFileIssue(f"{clickable_filepath(settings_toml, 1)}'s waveform_viewer was missing!")
+        raise SettingsFileIssue(f"{format_path(settings_toml)}'s waveform_viewer was missing")
     
     try:
         waveform_viewer = normalize_waveform_viewer(waveform_viewer)
     except ValueError:
-        raise SettingsFileIssue(f"{clickable_filepath(settings_toml, 1)}'s waveform_viewer was invalid \"{waveform_viewer}\"!")
+        raise SettingsFileIssue(f"{format_path(settings_toml)}'s waveform_viewer was invalid \"{waveform_viewer}\"")
 
     return waveform_viewer
 
@@ -621,9 +602,9 @@ def check_vscode_extensions():
                 if e in extensions:
                     break
             else:
-                print(warning_title(), "VSCode doesn't report having any "
-                "waveform viewer extensions installed "
-                "(checked for VaporView and Surfer). Auto-open might not work.")
+                print_status("VSCode doesn't report having any known waveform "
+                "viewer extensions installed (checked for VaporView and "
+                "Surfer). Auto-open might not work.", Status.WARNING)
         case _: # really should not happen
             error_exit("<i>code --list-extensions</i> failed!")
 
@@ -641,10 +622,9 @@ if __name__ == "__main__":
 
     try:
         waveform_viewer = load_settings_from_file()
-        print(f"Loaded viewer setting from {clickable_filepath(settings_toml, 1)}")
+        print_formatted_text(HTML(f"Loaded viewer setting from {format_path(settings_toml)}"))
     except SettingsFileIssue as e:
-        print(e)
-        print("Re-running setup process!")
+        print_formatted_text(HTML(str(e) + ";"), "re-running setup process.")
         waveform_viewer = waveform_viewer_wizard()
 
     # quit if viewer is not in system path
@@ -686,7 +666,7 @@ if __name__ == "__main__":
         if available_tags is None:
             error_exit(f"The necessary Docker image (ghcr.io/theharmonicrealm/fpga-sim-server:{escape(required_tag)}) is not installed, under any version", hint="Pull the Docker image by running", cmd=f"docker pull ghcr.io/theharmonicrealm/fpga-sim-server:{escape(required_tag)}")
         elif required_tag not in available_tags:
-            error_exit(f"Other versions (tags {escape(str(available_tags))}) are installed, but required ghcr.io/theharmonicrealm/fpga-sim-server:{required_tag} is not installed", hint="Update the Docker image by running", cmd=f"docker pull ghcr.io/theharmonicrealm/fpga-sim-server:{escape(required_tag)}")
+            error_exit(f"Other versions (tags {format_str_list(available_tags)}) are installed, but required ghcr.io/theharmonicrealm/fpga-sim-server:{escape(required_tag)} is not installed", hint="Update the Docker image by running", cmd=f"docker pull ghcr.io/theharmonicrealm/fpga-sim-server:{escape(required_tag)}")
         # Launch docker:
         #   preexec_fn is part of ignoring ctrl-C
         run_args = ["docker", "run", "--rm", "-p", "0:9834", f"ghcr.io/theharmonicrealm/fpga-sim-server:{required_tag}"]
@@ -702,7 +682,7 @@ if __name__ == "__main__":
         try:
             socket_port = int(get_latest_container_port(required_tag))
         except RuntimeError as e:
-            print(error_title(), e)
+            print_status(str(e), Status.ERROR)
             exit(1)
     except ValueError:
         print(f"Could not convert {argv[1]} to a port number. Exiting.")
@@ -739,7 +719,7 @@ if __name__ == "__main__":
         try:
             premade_simulators_toml = tomllib.loads(board_data.read_text())
         except TOMLDecodeError, ValueError:
-            error_exit(f"{escape(clickable_filepath(board_data, 2))} is corrupted.",
+            error_exit(HTML(f"{format_path(board_data)} is corrupted."),
             hint="Unless you intended to tweak the existing live simulation "
             "boards, that file should not be modified and you should revert "
             "all changes to it.")
@@ -755,11 +735,11 @@ if __name__ == "__main__":
                     raise EmptyTomlException
                 user_simulators_toml |= tomllib.loads(d)
             except EmptyTomlException: # subclass of ValueError so must be top
-                print(f"Ignoring empty {clickable_filepath(user_board_data, 2)}")
+                print_formatted_text(HTML(f"Ignoring empty {format_path(user_board_data)}"))
             except TOMLDecodeError, ValueError:
-                error_exit(f"{escape(clickable_filepath(user_board_data, 2))} is corrupted.",
+                error_exit(HTML(f"{format_path(user_board_data)} is corrupted."),
                 hint="Please refer to the premade boards' setup at "
-                f"{clickable_filepath(user_board_data, 2)}.")
+                f"{format_path(user_board_data)}.")
 
         simulator_data = full_simulators_toml["boards"] | user_simulators_toml.get("boards", {})
 
@@ -778,7 +758,7 @@ if __name__ == "__main__":
 
         while True:
             try:
-                command_string = sesh.prompt()
+                command_string: str = sesh.prompt()
             except KeyboardInterrupt:
                 continue
 
@@ -799,7 +779,7 @@ if __name__ == "__main__":
                                 #   relative instead of absolute.
                                 # when debugging I saw the giant full-length
                                 #   path passed to Surfer and it made me sad
-                                output_path = waveforms_folder.joinpath(filename).relative_to(top_folder)
+                                output_path = waveforms_folder.joinpath(filename)
 
                                 overwrite = False
 
@@ -816,16 +796,27 @@ if __name__ == "__main__":
                                 check_waveform_name(filename)
                                 
                                 if (not overwrite) and output_path.is_file():
-                                    raise ContinueException(f"cannot overwrite existing file {clickable_filepath(output_path, 1)}; pass -ov option if you wish to allow overwriting.")
+                                    raise ContinueException(HTML(f"cannot overwrite existing file {format_path(output_path)}; pass -ov option if you wish to allow overwriting."))
 
-                                files = crawl_input_directory("tb.v", testbench_folder, folder)
+                                files = crawl_input_directory("tb.v", testbench_folder.joinpath(folder))
+
+                                tb_v_file = files[0]
+
+                                if (not "$DUMP_FILENAME" in tb_v_file.content) or (not "$dumpvars" in tb_v_file.content):
+                                    raise ContinueException("Testbench does not include necessary "
+                                    "dump calls; it must have lines $dumpfile(\"$DUMP_FILENAME\"); "
+                                    "AND $dumpvars(0, tb);")
+                                elif not "$finish" in tb_v_file.content:
+                                    raise ContinueException("Testbench does not include necessary "
+                                    "$finish; call at end; it would probably hang forever if "
+                                    "it were allowed to run")
                                 waveform_sim(files, output_path, folder)
                             case _:
                                 raise ContinueException(f"{command} args are <folder> <filename.vcd> [-ov]")
                     case "build_live_sim":
                         match args:
                             case [folder, mode]:
-                                files = crawl_input_directory("top.v", live_sim_folder, folder)
+                                files = crawl_input_directory("top.v", live_sim_folder.joinpath(folder))
                                 build_live_sim(files, folder, mode)
                             case _:
                                 raise ContinueException(f"{command} requires both a folder and simulator")
@@ -834,7 +825,7 @@ if __name__ == "__main__":
                         if compiled_program is None or current_sim is None or live_sim_hash is None:
                             raise ContinueException("Can't start live sim because no program has been built yet!")
                         else:
-                            test_hash = hash(repr(crawl_input_directory("top.v", live_sim_folder, compiled_program)))
+                            test_hash = hash(repr(crawl_input_directory("top.v", live_sim_folder.joinpath(compiled_program))))
                             if test_hash != live_sim_hash:
                                 if not prompt_Y_n("it appears your program's files have changed since the last build! You may want to rebuild.", "Run"):
                                     continue
@@ -851,5 +842,6 @@ if __name__ == "__main__":
                     case _:
                         print("Unrecognized command")
             except ContinueException as e:
-                print(f"{error_title()} {e}")
+                message: str | HTML = e.args[0]
+                print_status(message, Status.ERROR)
                 continue # when help is called or a bad argument is passed

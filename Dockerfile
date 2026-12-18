@@ -22,7 +22,7 @@
     #### Push
     # docker push ghcr.io/theharmonicrealm/fpga-sim-server:{current tag}
 
-FROM ubuntu:26.04@sha256:2260313b31c8c011cd2eebe728008efac1b3982be73eb71348ea2648d2c0e09b
+FROM ubuntu:26.04@sha256:c098726dd9b9733f3e885f8de0ef375206a311b0a317eadc40d347b1115fb944
 WORKDIR /usr/bin/
 
 # apt-get must always be run this way in Dockerfiles:
@@ -77,18 +77,23 @@ RUN make install
 RUN apt-get update && apt-get install -y --no-install-recommends curl
 RUN curl -LsSf https://astral.sh/uv/install.sh | sh
 
+# to find uv -- had issue with paths without manually updating this
 ENV PATH="/root/.local/bin:$PATH"
-
-# Updating path wasn't working so just use absolute one for the one uv call
-RUN uv python install 3.14
 
 
 
 WORKDIR /root/fpga-sim
+
+
 RUN mkdir user_inputs
 
-COPY python/server__manager.py python/shared__util.py python/extract_ports.py .
-COPY --exclude=Vtop.h server_materials .
+RUN mkdir fpga_sim
+
+
+# get the python version specified by client
+# doesn't change much but why hardcode it in
+COPY .python-version .
+RUN uv python install
 
 EXPOSE 9834
 
@@ -99,4 +104,9 @@ ENV PYTHONUNBUFFERED=1
 # Used by server manager to know if it is in Docker or not
 ENV FPGA_DOCKER_SERVER="Yes this is the server"
 
-CMD ["python3.14", "./server__manager.py"]
+
+COPY src/fpga_sim/shared__util.py src/fpga_sim/__init__.py ./fpga_sim
+COPY server_materials .
+
+# uv will respect the python version file and not make a venv
+CMD ["uv", "run", "--no-project", "-m", "server__manager"]

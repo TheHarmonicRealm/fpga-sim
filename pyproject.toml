@@ -11,3 +11,11 @@ dependencies = [
     "pyside6>=6.10.1",
     "pyside6<6.11",
 ]
+
+[build-system]
+requires = ["uv_build"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "fpga_sim"
+module-root = "src"

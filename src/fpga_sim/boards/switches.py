@@ -5,9 +5,9 @@ Launched as subprocess from client__shell.py
 import socket
 from typing import TypedDict, override
 
-from board__base import BaseGUIWindow, Runner
-from qt_helpers import hbox_factory, vbox_factory
-from gui__widgets import BoardLightsArray, BoardSwitchesArray
+from fpga_sim.boards.base import BaseGUIWindow, Runner
+from fpga_sim.boards.qt_helpers import hbox_factory, vbox_factory
+from fpga_sim.boards.gui__widgets import BoardLightsArray, BoardSwitchesArray
 
 
 class OutputDict(TypedDict, total=True):
