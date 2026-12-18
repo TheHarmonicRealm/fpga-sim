@@ -54,7 +54,7 @@ from fpga_sim.shared__util import (
     send_message,
     serialize_dataclass,
 )
-from fpga_sim.terminal_util import Status, print_status, prompt_Y_n, prompt_y_N
+from fpga_sim.terminal_util import Status, print_status, prompt_Y_n, prompt_y_N, format_str_list
 
 
 def maybe_pwsh(args: list):
@@ -665,7 +665,7 @@ if __name__ == "__main__":
         if available_tags is None:
             error_exit(f"The necessary Docker image (ghcr.io/theharmonicrealm/fpga-sim-server:{escape(required_tag)}) is not installed, under any version", hint="Pull the Docker image by running", cmd=f"docker pull ghcr.io/theharmonicrealm/fpga-sim-server:{escape(required_tag)}")
         elif required_tag not in available_tags:
-            error_exit(f"Other versions (tags {escape(str(available_tags))}) are installed, but required ghcr.io/theharmonicrealm/fpga-sim-server:{required_tag} is not installed", hint="Update the Docker image by running", cmd=f"docker pull ghcr.io/theharmonicrealm/fpga-sim-server:{escape(required_tag)}")
+            error_exit(f"Other versions (tags {format_str_list(available_tags)}) are installed, but required ghcr.io/theharmonicrealm/fpga-sim-server:{escape(required_tag)} is not installed", hint="Update the Docker image by running", cmd=f"docker pull ghcr.io/theharmonicrealm/fpga-sim-server:{escape(required_tag)}")
         # Launch docker:
         #   preexec_fn is part of ignoring ctrl-C
         run_args = ["docker", "run", "--rm", "-p", "0:9834", f"ghcr.io/theharmonicrealm/fpga-sim-server:{required_tag}"]

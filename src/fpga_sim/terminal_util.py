@@ -1,4 +1,5 @@
 from enum import Enum, auto
+from html import escape
 
 from prompt_toolkit import HTML, print_formatted_text, prompt
 
@@ -36,3 +37,17 @@ def print_status(message: str | HTML, success: Status, end: str = "\n", flush: b
         # probably will remove colorama eventually and not require this anymore?
         print_formatted_text(HTML(f"<b><{tag}>{prefix}:</{tag}></b>"), end=" ")
         print(message, end=end, flush=flush)
+
+def format_str_list(l: list[str], *, html_escape: bool = False):
+    if html_escape: # make new list to avoid mutating input
+        l2 = []     # then re-bind local l to the new list
+        for s in l:
+            l2.append(escape(s))
+        l = l2
+
+    if len(l) == 1:
+        return l[0]
+    elif len(l) == 2:
+        return f"{l[0]} and {l[1]}"
+    else:
+        return f"{", ".join(l[:-1])}, and {l[-1]}"
