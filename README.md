@@ -258,7 +258,7 @@ open it with <kbd>ctrl</kbd>+<kbd>`</kbd> in VSCode)
 launch the program with:
 
 ```
-uv run ./python/client__shell.py
+uv run -m fpga_sim.client__shell
 ```
 
 * This will take a little bit the first time, as uv must
@@ -526,7 +526,7 @@ Using this mode:
     <!-- TODO: maintain this script!!! perhaps could scrape the copying list from
     the Dockerfile somehow -->
     ```
-    uv run setup_host_server.py [path] [-ov]
+    uv run -m fpga_sim.setup.install_server [path] [-ov]
     ```
 
     With no arguments, this will place the server in `fpga-sim/host_server`, or
@@ -556,9 +556,16 @@ Using this mode:
     The server will print the port number it is running at.
 
 3. Run the client from the fpga-sim project, the same way as described in
-    the main instructions' step 3, but pass the port number as its third
-    argument. The program will detect this and connect to the native server you
-    opened, rather than starting up a docker container.
+    the main instructions' step 3, but pass the port number as an additional
+    argument at the end. For example, if the port printed out
+    is 12345, run:
+
+    ```
+    uv run -m fpga_sim.client__shell 12345
+    ```
+    
+    The program will detect this and connect to the native server you
+    opened, rather than starting up a Docker container.
 
     The script should operate the same, except that when the server is stopped
     the last-built live sim persists rather than being lost on closing.
