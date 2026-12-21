@@ -472,8 +472,9 @@ copy as a starting point.
     The `inputs` and `outputs` dictionaries for your entry
     must match every input and output to its width.
 * If your board has a 1-bit `clk` signal under that exact name, you only should
-list it in the TOML entry; it will be detected and automatically flipped every
-"frame." For example, if `target_fps` is set to 120 you get a 60 Hz signal.
+list it in the TOML entry and exclude it from the Python file. If it is in the
+TOML, it will automatically be flipped every "frame."
+For example, if `target_fps` is set to 120 you get a 60 Hz signal.
 * inouts are not currently supported for boards. Additionally, board
 inputs/outputs must be under 65 bits wide.
 
