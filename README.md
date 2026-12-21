@@ -450,18 +450,27 @@ for `waveform_sim`/`build_live_sim`. There is also up/down history browsing
 like in a real shell.
 
 #### Creating more live simulator "virtual boards"
-<a id="make-boards" />
+<a id="make-boards"></a>
 
-Starting with v2, this program can support multiple live simulator boards
-without changes to the Docker image. Currently, this requires some knowledge of
-Python and a little knowledge of Qt, with new simulators needing two parts:
-* A Python script of any name (though I recommend naming it like the others,
-prefaced with `board__`) stored in the `python` folder. Base this on one
-of the provided boards.
-* New entries in the `board_data_user.toml` file (you must create that file) to
-point to the file and list the widths of the new board's input and output ports.
-    * These have the same format as `board_data.toml`. The point of a second
-    file is to not have merge conflicts when updating via `git pull`.
+To add a custom live simulator board, you must write a
+Python script and register the board in another file:
+* Add a Python script to the `boards` folder, with the same basic components
+as any of the provided boards. The "switches" board is the most simple to
+copy as a starting point.
+    * The components used in the provided boards can be reused in your boards.
+    Most are flexible for varied reuse: the displays and switch/light arrays
+    let you set width/dot-matrix dimensions, and the renderer used for the
+    apple game board works with any properly prepared
+    SVG (refer to the very clean source code of `apple_game.svg`).
+* Add a new entry for it to the `board_data_user.toml`
+(you must create this file if this is your first custom board).
+    * These are formatted the same way as entries in `board_data.toml`;
+    the point of this second file is to avoid merge conflicts
+    when updating via `git pull`.
+    * Make sure to match the Python filename exactly to the "table name",
+    e.g. `cork.py` must be `boards.cork` in the TOML file.
+    The `inputs` and `outputs` dictionaries for your entry
+    must match every input and output to its width.
 
 > [!Caution]
 > `base.py` and its dependencies (`gui__widgets.py` etc.) may be changed
