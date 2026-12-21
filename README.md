@@ -258,7 +258,7 @@ open it with <kbd>ctrl</kbd>+<kbd>`</kbd> in VSCode)
 launch the program with:
 
 ```
-uv run ./python/client__shell.py
+uv run -m fpga_sim.client__shell
 ```
 
 * This will take a little bit the first time, as uv must
@@ -450,30 +450,43 @@ for `waveform_sim`/`build_live_sim`. There is also up/down history browsing
 like in a real shell.
 
 #### Creating more live simulator "virtual boards"
-<a id="make-boards" />
+<a id="make-boards"></a>
 
-Starting with v2, this program can support multiple live simulator boards
-without changes to the Docker image. Currently, this requires some knowledge of
-Python and a little knowledge of Qt, with new simulators needing two parts:
-* A Python script of any name (though I recommend naming it like the others,
-prefaced with `board__`) stored in the `python` folder. Base this on one
-of the provided boards.
-* New entries in the `board_data_user.toml` file (you must create that file) to
-point to the file and list the widths of the new board's input and output ports.
-    * These have the same format as `board_data.toml`. The point of a second
-    file is to not have merge conflicts when updating via `git pull`.
+To add a custom live simulator board, you must write a
+Python script and register the board in another file:
+* Add a Python script to the `boards` folder, with the same basic components
+as any of the provided boards. The "switches" board is the most simple to
+copy as a starting point.
+    * The components used in the provided boards can be reused in your boards.
+    Most are flexible for varied reuse: the displays and switch/light arrays
+    let you set width/dot-matrix dimensions, and the renderer used for the
+    apple game board works with any properly prepared
+    SVG (refer to the very clean source code of `apple_game.svg`).
+* Add a new entry for it to the `board_data_user.toml`
+(you must create this file if this is your first custom board).
+    * These are formatted the same way as entries in `board_data.toml`;
+    the point of this second file is to avoid merge conflicts
+    when updating via `git pull`.
+    * Make sure to match the Python filename exactly to the "table name",
+    e.g. `cork.py` must be `boards.cork` in the TOML file.
+    The `inputs` and `outputs` dictionaries for your entry
+    must match every input and output to its width.
+* If your board has a 1-bit `clk` signal under that exact name, you only should
+list it in the TOML entry and exclude it from the Python file. If it is in the
+TOML, it will automatically be flipped every "frame."
+For example, if `target_fps` is set to 120 you get a 60 Hz signal.
+* inouts are not currently supported for boards. Additionally, board
+inputs/outputs must be under 65 bits wide.
 
 > [!Caution]
-> `board__base.py` and its dependencies (`gui__widgets.py` etc.) may be changed
+> `base.py` and its dependencies (`gui__widgets.py` etc.) may be changed
 > dramatically without any notice or warning. If you are distributing custom
 > boards, please consider copying and redistributing the files they import under
 > another name for maximum reliability.
 >
 > If you intend to use this software and add custom boards for a course and
 > would like a promise of stability, please feel free to contact me/raise an
-> issue on GitHub. I have cleaned them up to a large extent, so I don't think
-> they will change dramatically in an incompatible way, but I don't want to
-> make a promise before I have someone who says they would benefit from it.
+> issue on GitHub.
 
 ## Updating the software
 
@@ -526,7 +539,7 @@ Using this mode:
     <!-- TODO: maintain this script!!! perhaps could scrape the copying list from
     the Dockerfile somehow -->
     ```
-    uv run setup_host_server.py [path] [-ov]
+    uv run -m fpga_sim.setup.install_server [path] [-ov]
     ```
 
     With no arguments, this will place the server in `fpga-sim/host_server`, or
@@ -556,9 +569,16 @@ Using this mode:
     The server will print the port number it is running at.
 
 3. Run the client from the fpga-sim project, the same way as described in
-    the main instructions' step 3, but pass the port number as its third
-    argument. The program will detect this and connect to the native server you
-    opened, rather than starting up a docker container.
+    the main instructions' step 3, but pass the port number as an additional
+    argument at the end. For example, if the port printed out
+    is 12345, run:
+
+    ```
+    uv run -m fpga_sim.client__shell 12345
+    ```
+    
+    The program will detect this and connect to the native server you
+    opened, rather than starting up a Docker container.
 
     The script should operate the same, except that when the server is stopped
     the last-built live sim persists rather than being lost on closing.

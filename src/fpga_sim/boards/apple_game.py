@@ -5,10 +5,10 @@ Launched as subprocess from client__shell.py
 import socket
 from typing import TypedDict, override
 
-import gui__constants as c
-from board__base import BaseGUIWindow, Runner
-from client__paths import apple_game_svg
-from gui__widgets import (
+import fpga_sim.boards.gui__constants as c
+from fpga_sim.boards.base import BaseGUIWindow, Runner
+from fpga_sim.client__paths import boards_folder
+from fpga_sim.boards.gui__widgets import (
     BoardButton,
     BoardLight,
     DotMatrixGroup,
@@ -19,7 +19,7 @@ from gui__widgets import (
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QApplication, QSizePolicy, QSpacerItem, QWidget
-from shared__util import dict_diff, int_to_bool_list
+from fpga_sim.shared__util import dict_diff, int_to_bool_list
 
 
 class OutputDict(TypedDict, total=True): #[str, int]
@@ -64,7 +64,7 @@ class GameRenderer(SVGRenderer):
             "oof-center": False,
             "oof-right": False
         }
-        super().__init__(apple_game_svg, state_dict, (400, 300))
+        super().__init__(boards_folder.joinpath("svg/apple_game.svg"), state_dict, (400, 300))
 
     @override
     def conv_dict(self, d: OutputDict): # type: ignore

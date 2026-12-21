@@ -6,6 +6,9 @@ server_materials/Vtop.h
 board_data_user.toml
 settings.toml
 
+# Let myself write notes in files without them getting tracked by git
+ign_*
+
 # Allow examples in these
 waveforms/*
 !waveforms/ex_*
