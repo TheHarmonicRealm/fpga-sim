@@ -140,7 +140,14 @@ def try_waveform_run(file_type: str, files: list[NamedFile]):
     # Delete the output file in case a previous run put one there
     output_path.unlink(missing_ok=True)
 
-    tb_file.content = Template(tb_file.content).safe_substitute(DUMP_FILENAME=filename)
+    # TODO: can remove check on next container version bump because
+    #   the client now does the same check.
+    if (not "$DUMP_FILENAME" in tb_file.content):
+        return None, ErrorMessage("SRVRSEZ:Testbench does not not include "
+        "mandatory wildcard $DUMP_FILENAME; should have lines "
+        "$dumpfile(\"$DUMP_FILENAME\"); and $dumpvars(0, tb);")
+    else:
+        tb_file.content = Template(tb_file.content).safe_substitute(DUMP_FILENAME=filename)
 
 
     for file in files:
