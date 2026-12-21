@@ -485,9 +485,7 @@ inputs/outputs must be under 65 bits wide.
 >
 > If you intend to use this software and add custom boards for a course and
 > would like a promise of stability, please feel free to contact me/raise an
-> issue on GitHub. I have cleaned them up to a large extent, so I don't think
-> they will change dramatically in an incompatible way, but I don't want to
-> make a promise before I have someone who says they would benefit from it.
+> issue on GitHub.
 
 ## Updating the software
 
