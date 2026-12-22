@@ -16,7 +16,6 @@ from sys import argv
 from tomllib import TOMLDecodeError
 from typing import IO, Literal, NoReturn, override
 
-from colorama import Fore, Style
 from prompt_toolkit import HTML, PromptSession, print_formatted_text, prompt
 from prompt_toolkit.completion import (
     CompleteEvent,
@@ -100,7 +99,7 @@ def waveform_sim(input_files: list[NamedFile], output_path: Path, folder_name: s
                 #   (e.g. it is commented out so client didn't catch it missing)
                 print_status(content.removeprefix("SRVRSEZ:"), Status.ERROR)
             else:
-                print(colorize(content, f"verilog/testbench/{folder_name}"))
+                print_formatted_text(colorize(content, f"verilog/testbench/{folder_name}"))
         case AckMessage():
             # print same status on front of line for all
             # must flush or the print ends up weird
@@ -221,7 +220,7 @@ def build_live_sim(input_files: list[NamedFile], folder_name: str, mode: str):
         case ErrorMessage(content):
             print("failed (see below)")
             print_status("Server returned error message on header generation:", Status.ERROR)
-            print(colorize(content, f"verilog/live_sim/{folder_name}"))
+            print_formatted_text(colorize(content, f"verilog/live_sim/{folder_name}"))
             return False
         case AckMessage():
             pass
@@ -264,7 +263,7 @@ def build_live_sim(input_files: list[NamedFile], folder_name: str, mode: str):
         case ErrorMessage(content):
             print("failed (see below)")
             print_status("Server returned error message on final build:", Status.ERROR)
-            print(colorize(content, f"verilog/live_sim/{folder_name}"))
+            print_formatted_text(colorize(content, f"verilog/live_sim/{folder_name}"))
         case AckMessage():
             print(f"success ({round((t2 - t1), 3)}s)")
             print_status(f"Generated and built in {round((t2 - t0), 3)}s. Run with start_live_sim.", Status.SUCCESS)
@@ -436,11 +435,16 @@ def colorize(err: str, folder: str | None = None):
 
     # remove Verilator manual line, Verilator specifics not likely relevant
     err = re.sub(r"^.*the manual at.*$\n", "", err, flags=re.MULTILINE)
+
+    # escape HTML, which shouldn't affect next step, in case anything that can
+    #   mess up rendering is in the original content
+    err = escape(err) 
+
     # color the individual error/warning lines and replace % with a space
-    err = re.sub(r"%(?P<title>\w*(-\w*)?): (?P<content>.*\n( {8} *:.*\n)*)", f"{Fore.RED}{Style.BRIGHT} \\g<title>:{Style.RESET_ALL} {Fore.RED}{r"\g<content>"}{Style.RESET_ALL}", err)
+    err = re.sub(r"%(?P<title>\w*(-\w*)?): (?P<content>.*\n( {8} *:.*\n)*)", f"<ansired><b> \\g<title>:</b> \\g<content></ansired>", err)
     # color the line markers and the subsequent number-less pipe lines
-    err = re.sub(r"(?P<front1>(\d| )*\|)(?P<content>.*)\n(?P<front2>(\d| )*\|)(?P<content2>.*)", f"{Fore.YELLOW}{r"\g<front1>"}{Style.RESET_ALL}{r"\g<content>"}\n{Fore.YELLOW}{r"\g<front2>"}{Style.RESET_ALL}{Style.BRIGHT}{Fore.RED}{r"\g<content2>"}{Style.RESET_ALL}", err)
-    return err.rstrip()
+    err = re.sub(r"(?P<front1>(\d| )*\|)(?P<content>.*)\n(?P<front2>(\d| )*\|)(?P<content2>.*)", f"<ansiyellow>{r"\g<front1>"}</ansiyellow>\\g<content>\n<ansiyellow>\\g<front2></ansiyellow><ansired><b>\\g<content2></b></ansired>", err)
+    return HTML(err.rstrip())
 
 class ContinueException(Exception):
     pass
