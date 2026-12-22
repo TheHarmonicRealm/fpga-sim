@@ -54,7 +54,15 @@ from fpga_sim.shared__util import (
     send_message,
     serialize_dataclass,
 )
-from fpga_sim.terminal_util import Status, print_status, prompt_Y_n, prompt_y_N, format_path, format_str_list
+from fpga_sim.terminal_util import (
+    Status,
+    format_path,
+    format_str_list,
+    pluralize,
+    print_status,
+    prompt_Y_n,
+    prompt_y_N,
+)
 
 
 def maybe_pwsh(args: list):
@@ -129,9 +137,6 @@ def print_build_errors(error_dicts_str: str, canonical_input: dict[str, int], ca
             return f"<b><ansicyan>{port}:{width}</ansicyan></b>"
         else:
             return f"<b><ansicyan>{port}</ansicyan></b>"
-    
-    def bits(b: int):
-        return f"{b} bits" if b != 1 else f"{b} bit"
 
     for port, width in i_extra_ports.items():
         errors_list.append(f"Unexpected input port {format_port(port, width)}")
@@ -140,10 +145,10 @@ def print_build_errors(error_dicts_str: str, canonical_input: dict[str, int], ca
         errors_list.append(f"Unexpected output port {format_port(port, width)}")
 
     for port, width in i_wrong_length_ports.items():
-        errors_list.append(f"Input port {format_port(port, None)} should be {bits(canonical_input[port])} wide rather than {width}")
+        errors_list.append(f"Input port {format_port(port, None)} should be {pluralize(canonical_input[port], "bit")} wide rather than {width}")
     
     for port, width in o_wrong_length_ports.items():
-        errors_list.append(f"Output port {format_port(port, None)} should be {bits(canonical_output[port])} wide rather than {width}")
+        errors_list.append(f"Output port {format_port(port, None)} should be {pluralize(canonical_output[port], "bit")} wide rather than {width}")
 
 
     for port, width in i_missing_ports.items():
