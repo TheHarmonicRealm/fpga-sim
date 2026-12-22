@@ -280,18 +280,29 @@ def start_live_sim():
     command = StartLiveCommand()
     send_command(command)
 
+    # note: this can't fail under normal circumstances; client already would
+    # have stopped this if there wasn't a successful build before!
+    # the only possible error message is that there isn't one
     result = receive_error_or_ack(sock)
 
     match result:
-        case ErrorMessage(content): # known to be plain text hardcoded message
-            print(f"{Fore.RED}{content}{Style.RESET_ALL}")
+        case ErrorMessage(content):
+            # should be unreachable (see above)
+            print_status(f"{content}", Status.ERROR)
         case AckMessage():
-            print(f"Server started simulation of program {Fore.CYAN}{Style.BRIGHT}./verilog/live_sim/{compiled_program}/top.v{Style.RESET_ALL}. Launching simulator \"{current_sim}\" now.")
-            print(f"Prints from the Verilog model will be indented and {Fore.BLUE}{Style.BRIGHT}bold blue{Style.RESET_ALL}!")
-            # Run gui in a subprocess (fork) and give it the socket we already have
+            print_formatted_text(HTML(f"Server started simulation of program "
+                f"{format_path(live_sim_folder.joinpath(compiled_program))}. "
+                f"Launching board \"{escape(current_sim)}\" now."))
+            print_formatted_text(HTML(f"Prints from the Verilog model will be indented and "
+                  "<b><ansiblue>bold blue</ansiblue></b>!"))
+            # Launch board into in a subprocess.run (fork and wait) and give it
+            #   the file number for our server connection socket.
+            #   close_fds=False makes it so the child can access it.
             if sys.platform != 'win32':
                 subprocess.run(["uv", "run", "-m", f"fpga_sim.boards.{current_sim}", compiled_program, f"{sock.fileno()}"], close_fds=False)
-            else: # Windows requires fancy code; must use Popen because child must receive input after its creation
+            # On Windows, the socket must be cloned and this needs the child's
+            #   PID, so Popen is necessary.
+            else:
                 live_sim_process = subprocess.Popen(["uv", "run", "-m", f"fpga_sim.boards.{current_sim}", compiled_program], stdin=subprocess.PIPE, close_fds=False)
                 child_pipe: IO[bytes] = live_sim_process.stdin # pyright: ignore[reportAssignmentType]
                 shareable_socket = sock.share(live_sim_process.pid)
@@ -747,9 +758,10 @@ if __name__ == "__main__":
         # sets up readline-like behavior and selects completer
         sesh = PromptSession("> ", enable_history_search=True, complete_while_typing=False, completer=main_command_completer(), complete_style=CompleteStyle.READLINE_LIKE, history=InMemoryHistory())
 
-        # Name of last successfully compiled Verilog program is stored
-        # TODO: use this to warn users on running if the program seems to
-        # have been modified since last compilation
+        # Store:
+        #   * hash of currently-compiled program's source code
+        #   * name of currently-compiled program
+        #   * what sim it was built for to know which board to load
         compiled_program: str | None = None
         live_sim_hash: int | None = None
         current_sim = None
@@ -819,7 +831,7 @@ if __name__ == "__main__":
                             case _:
                                 raise ContinueException(f"{command} requires both a folder and simulator")
                     case "start_live_sim":
-                        # note: only first is really needed but it narrows type for next thing
+                        # note: only first is really needed
                         if compiled_program is None or current_sim is None or live_sim_hash is None:
                             raise ContinueException("Can't start live sim because no program has been built yet!")
                         else:
