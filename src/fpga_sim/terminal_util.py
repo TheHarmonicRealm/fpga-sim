@@ -4,7 +4,6 @@ from pathlib import Path
 
 from prompt_toolkit import HTML, print_formatted_text, prompt
 
-
 from fpga_sim.client__paths import top_folder
 
 
@@ -38,7 +37,6 @@ def print_status(message: str | HTML, success: Status, end: str = "\n", flush: b
     if isinstance(message, HTML):
         print_formatted_text(HTML(f"<b><{tag}>{prefix}:</{tag}></b>"), message, end=end, flush=flush)
     else: # don't mess up color codes if message is not HTML
-        # probably will remove colorama eventually and not require this anymore?
         print_formatted_text(HTML(f"<b><{tag}>{prefix}:</{tag}></b>"), end=" ")
         print(message, end=end, flush=flush)
 
@@ -68,3 +66,9 @@ def format_str_list(l: list[str], *, html_escape: bool = False):
         return f"{l[0]} and {l[1]}"
     else:
         return f"{", ".join(l[:-1])}, and {l[-1]}"
+
+def pluralize(count: int, word: str, plural_form: str | None = None):
+    if plural_form is None:
+        plural_form = f"{word}s"
+
+    return f"{count} {word if count == 1 else plural_form}"
