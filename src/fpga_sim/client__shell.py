@@ -124,64 +124,54 @@ def print_build_errors(error_dicts_str: str, canonical_input: dict[str, int], ca
     errors_list: list[str | tuple[str, str]] = []
 
     def format_port(port: str, width: int | None = None):
-        return f"\"{Style.BRIGHT}{port}{f":{width}" if width is not None else ""}{Style.RESET_ALL}\""
-    
-    def suggestion(content: str):
-        return f"{Style.BRIGHT}{Fore.GREEN}Suggestion:{Style.RESET_ALL} {content}"
+        '''Makes an HTML-formatted string representing a port.'''
+        if width is not None:
+            return f"<b><ansicyan>{port}:{width}</ansicyan></b>"
+        else:
+            return f"<b><ansicyan>{port}</ansicyan></b>"
     
     def bits(b: int):
         return f"{b} bits" if b != 1 else f"{b} bit"
 
     for port, width in i_extra_ports.items():
-        m = f"Unexpected input port {format_port(port, width)} was encountered."
-        m = f"Input {format_port(port, width)}: unexpected port."
-        errors_list.append(m)
+        errors_list.append(f"Unexpected input port {format_port(port, width)}")
 
     for port, width in o_extra_ports.items():
-        m = f"Unexpected output port {format_port(port, width)} was encountered."
-        m = f"Output {format_port(port, width)}: unexpected port."
-        errors_list.append(m)
+        errors_list.append(f"Unexpected output port {format_port(port, width)}")
 
     for port, width in i_wrong_length_ports.items():
-        m = (f"Input {format_port(port, None)}: {bits(width)} wide; "
-        f"expected {bits(canonical_input[port])}.")
-        errors_list.append(m)
+        errors_list.append(f"Input port {format_port(port, None)} should be {bits(canonical_input[port])} wide rather than {width}")
     
     for port, width in o_wrong_length_ports.items():
-        m = (f"Output {format_port(port, None)}: {bits(width)} wide; "
-        f"expected {bits(canonical_output[port])}.")
-        errors_list.append(m)
+        errors_list.append(f"Output port {format_port(port, None)} should be {bits(canonical_output[port])} wide rather than {width}")
 
 
     for port, width in i_missing_ports.items():
-        m = f"Missing input {format_port(port, width)}."
+        new_entry = f"Missing input port {format_port(port, width)}"
         if (aliases := port_aliases.get(port)):
-            s = None
             for extra_port, extra_width in i_extra_ports.items():
                 if extra_port in aliases and extra_width == width:
-                    s = suggestion(f"rename {format_port(extra_port)} to {format_port(port)}")
-            if s is not None:
-                m = (m, s)
-        errors_list.append(m)
+                    new_entry = (new_entry, f"rename port {format_port(extra_port)} to {format_port(port)}")
+                    break
+        errors_list.append(new_entry)
 
     for port, width in o_missing_ports.items():
-        m = f"Missing output {format_port(port, width)}."
+        new_entry = f"Missing output port {format_port(port, width)}."
         if (aliases := port_aliases.get(port)):
-            s = None
             for extra_port, extra_width in o_extra_ports.items():
                 if extra_port in aliases and extra_width == width:
-                    s = suggestion(f"rename {format_port(extra_port)} to {format_port(port)}")
-            if s is not None:
-                m = (m, s)
-        errors_list.append(m)
+                    new_entry = (new_entry, f"rename port {format_port(extra_port)} to {format_port(port)}")
+                    break
+        errors_list.append(new_entry)
+    
     print(indent_text("List of IO errors:"))
     for e in errors_list:
         match e:
             case m, s:
-                print(indent_text(f" * {m}", 1))
-                print(indent_text(f"   {s}", 1))
+                print_formatted_text(HTML(indent_text(f" * {m}", 1)))
+                print_formatted_text(HTML(indent_text(f"   <b><ansigreen>Suggestion:</ansigreen></b> {s}?", 1)))
             case m:
-                print(indent_text(f" * {m}", 1))
+                print_formatted_text(HTML(indent_text(f" * {m}", 1)))
 
 
 def build_live_sim(input_files: list[NamedFile], folder_name: str, mode: str):
@@ -224,6 +214,7 @@ def build_live_sim(input_files: list[NamedFile], folder_name: str, mode: str):
     result = receive_error_or_ack(sock)
     match result:
         case ErrorMessage(content):
+            print("failed (see below)")
             print_status("Server returned error message on header generation:", Status.ERROR)
             print(colorize(content, f"verilog/live_sim/{folder_name}"))
             return False
@@ -246,6 +237,7 @@ def build_live_sim(input_files: list[NamedFile], folder_name: str, mode: str):
             #   check, and communicate back whether they were good?
             #   currently checked on server to reduce the back-and-forth
             #   this is FINE performance-wise but it's lousy
+            print("failed (see below)")
             print_status(HTML("Your program was valid Verilog code, but its "
             " module's inputs and outputs did not match this simulator's "
             "required list; see an example top module at "
@@ -265,6 +257,7 @@ def build_live_sim(input_files: list[NamedFile], folder_name: str, mode: str):
     t2 = time.time()
     match result:
         case ErrorMessage(content):
+            print("failed (see below)")
             print_status("Server returned error message on final build:", Status.ERROR)
             print(colorize(content, f"verilog/live_sim/{folder_name}"))
         case AckMessage():
