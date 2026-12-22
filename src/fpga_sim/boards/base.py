@@ -5,17 +5,22 @@ import textwrap
 import threading
 import time
 from collections.abc import Mapping
+from html import escape
 from statistics import mean
 from typing import Final, override
 
-from colorama import Fore, Style
-from fpga_sim.boards.gui__util import reconstruct_socket_unix, reconstruct_socket_windows
+from prompt_toolkit import HTML, print_formatted_text
+from PySide6.QtCore import QDeadlineTimer, QThread, QTimer, Signal, Slot
+from PySide6.QtWidgets import QApplication, QLabel
+
+from fpga_sim.boards.gui__util import (
+    reconstruct_socket_unix,
+    reconstruct_socket_windows,
+)
 from fpga_sim.boards.gui__widgets import (
     AppStyle,
     BoardInput,
 )
-from PySide6.QtCore import QDeadlineTimer, QThread, QTimer, Signal, Slot
-from PySide6.QtWidgets import QApplication, QLabel
 from fpga_sim.boards.qt_helpers import (
     EmptyWindow,
     PushButton,
@@ -26,15 +31,16 @@ from fpga_sim.boards.qt_helpers import (
     vbox_factory,
 )
 from fpga_sim.shared__util import big_receive, dict_diff, send_message
+from fpga_sim.terminal_util import Status, print_status
 
 
 def deserialize_dict(d: str) -> dict:
     return ast.literal_eval(d)
 
-def error_quit(error: str):
+def error_quit(error: str | HTML):
     '''Call this instead of raising errors to (probably) avoid a full crash in
     scenarios where the virtual board is miswritten'''
-    print(f"{Fore.RED}{Style.BRIGHT}Error:{Style.RESET_ALL} {error}")
+    print_status(error, Status.ERROR)
     QTimer.singleShot(0, QApplication.quit)
 
 class BaseGUIWindow(EmptyWindow):
@@ -148,7 +154,7 @@ class BaseGUIWindow(EmptyWindow):
     def post_init_check(self):
         self.checked_init = True
         if any(len(d) == 0 for d in [self.input_state, self.output_state]):
-            error_quit("Malformed virtual board; must reinitialize input state and output state")
+            error_quit("Malformed virtual board; input and/or output state are empty dictionaries!")
             QTimer.singleShot(0, QApplication.quit)
         else:
             self.latest = self.input_state.copy()
@@ -156,7 +162,7 @@ class BaseGUIWindow(EmptyWindow):
 
     def quit_if_not_checked(self):
         if not self.checked_init:
-            error_quit(f"Subclass must call {Fore.CYAN}{Style.BRIGHT}post_init_check(){Style.RESET_ALL}")
+            error_quit(HTML(f"Subclass must call <b><ansicyan>post_init_check()</ansicyan></b>"))
             QTimer.singleShot(0, QApplication.quit)
 
     def reset_inputs(self):
@@ -246,7 +252,7 @@ class ListenThread(QThread):
                 verilog_prints = ast.literal_eval(response)
                 if len(verilog_prints) > 0:
                     message = "\n".join([textwrap.indent(s, " " * 4) for s in verilog_prints])
-                    print(f"{Fore.BLUE}{Style.BRIGHT}{message}{Style.RESET_ALL}")
+                    print_formatted_text(HTML(f"<b><ansiblue>{escape(message)}</ansiblue></b>"))
 
                 # get the output dict expected after the Verilog list
                 output_state = deserialize_dict(big_receive(sock).decode()) # really OutputDict
