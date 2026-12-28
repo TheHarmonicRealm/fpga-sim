@@ -1,7 +1,3 @@
-'''
-Launched as subprocess from client__shell.py
-'''
-
 import socket
 from typing import TypedDict, override
 

@@ -258,7 +258,7 @@ open it with <kbd>ctrl</kbd>+<kbd>`</kbd> in VSCode)
 launch the program with:
 
 ```
-uv run -m fpga_sim.client__shell
+uv run -m fpga_sim
 ```
 
 * This will take a little bit the first time, as uv must
@@ -574,7 +574,7 @@ Using this mode:
     is 12345, run:
 
     ```
-    uv run -m fpga_sim.client__shell 12345
+    uv run -m fpga_sim 12345
     ```
     
     The program will detect this and connect to the native server you

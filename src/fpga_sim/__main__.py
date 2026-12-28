@@ -623,13 +623,8 @@ def check_vscode_extensions():
 
 if __name__ == "__main__":
     if sys.prefix == sys.base_prefix: # if not in a venv give some guidance
-        print("It appears this is being run without using the right uv environment; exiting.")
-        if Path(os.getcwd()) != top_folder: # if in the wrong folder give command to get there, too
-            print(f"To get to the proper folder run:\n\tcd {shlex.quote(str(top_folder))}")
-            print("Then launch the program with:\n\tuv run ./python/client__shell.py")
-        else:
-            print("Instead run it from here with:\n\tuv run ./python/client__shell.py")
-        print("For more info, view the README: https://github.com/TheHarmonicRealm/fpga-sim#Graphical-FPGA-Simulator")
+        error_exit("It appears this is being run without using the right uv environment; exiting.", hint="For more info, view the README: https://github.com/TheHarmonicRealm/fpga-sim#readme")
+        print("For more info, view the README: https://github.com/TheHarmonicRealm/fpga-sim#readme")
         # TODO: include exported HTML version of README for offline usage?
         exit(1)
 
