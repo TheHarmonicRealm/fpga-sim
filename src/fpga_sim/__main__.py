@@ -624,9 +624,7 @@ def check_vscode_extensions():
 if __name__ == "__main__":
     if sys.prefix == sys.base_prefix: # if not in a venv give some guidance
         error_exit("It appears this is being run without using the right uv environment; exiting.", hint="For more info, view the README: https://github.com/TheHarmonicRealm/fpga-sim#readme")
-        print("For more info, view the README: https://github.com/TheHarmonicRealm/fpga-sim#readme")
         # TODO: include exported HTML version of README for offline usage?
-        exit(1)
 
     try:
         waveform_viewer = load_settings_from_file()
